@@ -36,7 +36,7 @@ test('four players can start, three players cannot',()=>{let r=g.newRoom('FOUR',
 test('judgment remains visible briefly when no mayor is present before finalizing',()=>{let r=fixture(['mafia','doctor','police','medium'],[true]);r.phase='vote';r.votes.set(r.players[0].id,r.players[2].id);let now=Date.now();g.resolveVote(r,now);assert.equal(r.phase,'judgment');assert.equal(r.judgment.stage,'initial');assert.equal(g.state(r,r.players[2]).judgment.death,null);assert(r.players[2].alive);g.tick(r,r.deadline);assert.equal(r.judgment.stage,'final');assert(g.state(r,r.players[2]).judgment.death);assert(r.players[2].alive);g.tick(r,r.deadline);assert(!r.players[2].alive);assert.equal(r.phase,'night')});
 
 test('night roll unlocks target selection privately and resolution does not reroll',()=>{const r=fixture(['mafia','police','doctor','mayor'],[true,false]);const [m,p,d]=r.players;let v=g.state(r,m).me;assert(v.canRoll);assert(!v.canNight);assert.deepEqual(v.targets,[]);assert.throws(()=>g.submitNight(r,m,p.id),/먼저 능력 판정/);g.rollNight(r,m);v=g.state(r,m).me;assert(v.canNight&&v.nightRoll.success);assert(v.targets.includes(p.id));assert.equal(g.state(r,p).me.rollResult,null);assert(!g.state(r,p).players.some(x=>x.rollResult));assert.throws(()=>g.rollNight(r,m));g.submitNight(r,m,p.id);assert.throws(()=>g.submitNight(r,m,d.id));g.rollNight(r,p);v=g.state(r,p).me;assert.equal(v.nightRoll.success,false);assert(!v.canNight&&!v.canRoll&&v.submitted);assert.throws(()=>g.submitNight(r,p,m.id));g.submitNight(r,d,null);assert.equal(r.phase,'nightResult');assert(!p.alive);assert.deepEqual(r.seen,[50,50]);assert.equal(g.state(r,p).me.rollResult.success,false)});
-test('no dead target means no roll; once-only ability is spent even after failed roll',()=>{const r=fixture(['mafia','cleric','reporter','doctor','mayor'],[false]);const [m,c,p,d]=r.players;assert(!g.state(r,c).me.canRoll);assert.throws(()=>g.rollNight(r,c));g.rollNight(r,p);g.submitNight(r,m,null);g.submitNight(r,d,null);assert.equal(r.phase,'nightResult');assert(p.used);assert(!c.used);assert.deepEqual(r.seen,[50]);});
+test('no dead target means no roll; reporter retains its ability after failed roll',()=>{const r=fixture(['mafia','cleric','reporter','doctor','mayor'],[false]);const [m,c,p,d]=r.players;assert(!g.state(r,c).me.canRoll);assert.throws(()=>g.rollNight(r,c));g.rollNight(r,p);g.submitNight(r,m,null);g.submitNight(r,d,null);assert.equal(r.phase,'nightResult');assert(!p.used);assert(!c.used);assert.deepEqual(r.seen,[50]);});
 test('successful roll without target times out without effect',()=>{const r=fixture(['mafia','doctor','police','mayor'],[true]);g.rollNight(r,r.players[0]);g.tick(r,r.deadline);assert(r.players.every(p=>p.alive));assert.deepEqual(r.seen,[50]);assert.equal(r.phase,'nightResult');g.tick(r,r.deadline);g.nextNight(r,Date.now());assert(g.state(r,r.players[0]).me.canRoll);assert.equal(g.state(r,r.players[0]).me.nightRoll,null)});
 
 test('first successful contact creates a private stable notification for both players only',()=>{
@@ -105,7 +105,28 @@ test('report is private until dawn, then all players get the same public newspap
  g.start(r);assert.equal(r.newspaper,null);
 });
 test('failed or skipped reporting never publishes a newspaper; terminal night still publishes successful report',()=>{
- const a=fixture(['mafia','reporter','doctor','police','mayor'],[false]);act(a,1,0);g.resolveNight(a);g.tick(a,a.deadline);assert.equal(a.newspaper,null);assert(a.players[1].used);
- const b=fixture(['mafia','reporter','doctor','police','mayor']);g.rollNight(b,b.players[1]);g.resolveNight(b);g.tick(b,b.deadline);assert.equal(b.newspaper,null);assert(b.players[1].used);
+ const a=fixture(['mafia','reporter','doctor','police','mayor'],[false]);act(a,1,0);g.resolveNight(a);g.tick(a,a.deadline);assert.equal(a.newspaper,null);assert(!a.players[1].used);
+ const b=fixture(['mafia','reporter','doctor','police','mayor']);g.rollNight(b,b.players[1]);g.resolveNight(b);g.tick(b,b.deadline);assert.equal(b.newspaper,null);assert(!b.players[1].used);
  const c=fixture(['mafia','reporter','mad','mayor']);act(c,1,0);act(c,2,0);g.resolveNight(c);g.tick(c,c.deadline);assert.equal(c.phase,'ended');assert.equal(c.newspaper.targetRole,'mafia');
+});
+
+test('reporter can retry on next night after failure, but cannot retry the same night or after publishing',()=>{
+ const r=fixture(['mafia','reporter','doctor','police','mayor','medium'],[false,true]);
+ const [m,p,d,q]=r.players;
+ assert.equal(g.rollNight(r,p).success,false);
+ assert.throws(()=>g.rollNight(r,p),/이미/);
+ assert(!g.state(r,p).me.canRoll);assert(!p.used);
+ g.submitNight(r,m,null);g.submitNight(r,d,null);g.submitNight(r,q,null);
+ assert.equal(r.phase,'nightResult');assert(!p.used);assert.equal(r.newspaper,null);
+ g.tick(r,r.deadline);assert.equal(r.day,2);g.nextNight(r,Date.now());
+ assert(g.state(r,p).me.canRoll);assert.equal(g.rollNight(r,p).success,true);
+ g.submitNight(r,p,m.id);g.submitNight(r,m,null);g.submitNight(r,d,null);g.submitNight(r,q,null);
+ assert(p.used);g.tick(r,r.deadline);assert.equal(r.newspaper.targetRole,'mafia');
+ g.nextNight(r,Date.now());assert(!g.state(r,p).me.canRoll);assert.throws(()=>g.rollNight(r,p));assert.deepEqual(r.seen,[50,50]);
+});
+test('cleric retains original single-roll rule after failure',()=>{
+ const r=fixture(['mafia','cleric','doctor','police','mayor','medium'],[false]);
+ const c=r.players[1];r.players[5].alive=false;
+ assert.equal(g.rollNight(r,c).success,false);g.resolveNight(r);assert(c.used);
+ g.tick(r,r.deadline);g.nextNight(r,Date.now());assert(!g.state(r,c).me.canRoll);
 });

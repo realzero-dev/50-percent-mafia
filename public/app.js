@@ -39,8 +39,8 @@ if(s.phase==='night'){
  $('actionTitle').textContent='밤 능력 판정';
  const r=s.me.nightRoll;
  if(r)box.append(el('div',`판정 ${r.success?'성공':'실패'} · ${r.chance}%`,`result roll-status ${r.success?'good':'danger'}`));
- if(s.me.canRoll){hint('판정에 성공하면 능력 대상을 선택할 수 있습니다. 이번 밤에는 한 번만 판정할 수 있습니다.');if(['cleric','reporter'].includes(s.me.role))hint('판정을 돌리면 게임당 1회 기회를 소모합니다.');box.append(b(`판정 돌리기 (${s.me.chance}%)`,()=>action('rollNight'),'primary full roll-button'),b('이번 밤 건너뛰기',()=>action('night',{target:null}),'ghost full'));return}
- if(r&&!r.success){hint('판정에 실패했습니다. 이번 밤에는 능력을 사용할 수 없습니다.');return}
+ if(s.me.canRoll){hint('판정에 성공하면 능력 대상을 선택할 수 있습니다. 이번 밤에는 한 번만 판정할 수 있습니다.');if(s.me.role==='cleric')hint('판정을 돌리면 게임당 1회 기회를 소모합니다.');if(s.me.role==='reporter')hint('실패하면 다음 날 밤 재도전할 수 있습니다. 취재 완료 시 1회 기회를 소모합니다.');box.append(b(`판정 돌리기 (${s.me.chance}%)`,()=>action('rollNight'),'primary full roll-button'),b('이번 밤 건너뛰기',()=>action('night',{target:null}),'ghost full'));return}
+ if(r&&!r.success){hint(s.me.role==='reporter'?'취재 판정에 실패했습니다. 다음 날 밤 다시 도전할 수 있습니다.':'판정에 실패했습니다. 이번 밤에는 능력을 사용할 수 없습니다.');return}
 }
 if(s.me.submitted){hint('제출 완료! 다른 플레이어의 행동을 기다리는 중입니다.');return}
 const isNight=s.phase==='night';if(!(isNight?s.me.canNight:s.me.canVote)){hint(!s.me.alive?'사망한 상태입니다.':isNight?'이번 밤 사용할 수 있는 능력이 없거나 선택 가능한 대상이 없습니다.':'현재 투표할 수 없습니다.');return}
@@ -67,7 +67,7 @@ function showRoll(){
  rollTimer=setTimeout(()=>{
   if(rollSeen!==r.id||!d.open)return;rollAnimating=false;
   $('rollCard').className=`roll-card ${r.success?'roll-win':'roll-loss'}`;$('rollOutcome').textContent=r.success?'앞면 · 성공!':'뒷면 · 실패';
-  $('rollMessage').textContent=r.kind==='mayor'?(r.success?'재판정 성공! 심판대의 동전을 다시 던집니다.':'최초 심판 결과가 유지됩니다.'):(r.success?(s?.me.canNight?'능력 사용이 가능합니다. 대상을 선택하세요.':'판정 성공! 이번 밤 행동은 종료되었습니다.'):'이번 밤에는 능력을 사용할 수 없습니다.');
+  $('rollMessage').textContent=r.kind==='mayor'?(r.success?'재판정 성공! 심판대의 동전을 다시 던집니다.':'최초 심판 결과가 유지됩니다.'):(r.success?(s?.me.canNight?'능력 사용이 가능합니다. 대상을 선택하세요.':'판정 성공! 이번 밤 행동은 종료되었습니다.'):(s?.me.role==='reporter'?'취재 실패. 다음 날 밤 다시 도전할 수 있습니다.':'이번 밤에는 능력을 사용할 수 없습니다.'));
   $('rollOkay').textContent=r.kind==='mayor'?'심판 보기':r.success&&s?.me.canNight?'대상 선택':'확인';$('rollOkay').disabled=false;
   if(r.kind==='mayor')rollCloseTimer=setTimeout(()=>{if(d.open&&rollSeen===r.id)d.close()},850);
  },1550);

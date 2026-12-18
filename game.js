@@ -6,7 +6,7 @@ const ROLES={
  zombie:{name:'좀비',team:'시민 → 마피아',desc:'마피아에게 쓰러지면 부활해 마피아 팀으로 전향합니다. 다음 밤부터 50% 확률로 공격합니다.'},
  police:{name:'경찰',team:'시민',desc:'50% 확률로 대상의 진영을 조사합니다.'},
  doctor:{name:'의사',team:'시민',desc:'50% 확률로 지정한 대상의 밤 공격을 막습니다. 자신도 선택할 수 있습니다.'},
- reporter:{name:'기자',team:'시민',desc:'게임당 한 번 50% 확률로 대상 직업을 다음 날 공개합니다.'},
+ reporter:{name:'기자',team:'시민',desc:'매일 밤 한 번 50% 확률로 취재에 도전합니다. 성공 후 대상을 선택하면 다음 날 직업을 공개하며, 취재 완료 시 게임당 1회 능력이 소모됩니다. 실패하면 다음 날 밤 다시 도전할 수 있습니다.'},
  mad:{name:'미치광이 의사',team:'시민',desc:'50% 발동 시 대상이 공격받았다면 살리고, 공격받지 않았다면 죽입니다. 자신도 선택할 수 있습니다.'},
  medium:{name:'영매',team:'시민',desc:'50% 확률로 지정한 사망자의 직업을 자신만 확인합니다.'},
  mayor:{name:'마을 이장',team:'시민',desc:'심판당 한 번 50% 확률로 생사 판정을 다시 돌립니다.'},
@@ -74,7 +74,7 @@ function resolveNight(r,now=Date.now()){
  // The server rolls before target selection. Resolution applies only previously successful rolls.
  for(const p of actors){
   const result=currentRoll(r,p),t=get(r,r.actions.get(p.id));
-  if(result&&['cleric','reporter'].includes(p.role))p.used=true;
+  if(result&&p.role==='cleric')p.used=true;
   if(result&&!result.success)continue;
   if(!t||!result?.success){note(p,'이번 밤 능력을 사용하지 않았습니다.');continue}
   note(p,`${t.name}님을 대상으로 능력을 사용했습니다.`);successes.push({p,t});
@@ -107,7 +107,7 @@ function resolveNight(r,now=Date.now()){
    }
    else{t.hackedNight=r.day+1;note(t,`${r.day}일 차 밤에 해킹당했습니다. 다음 밤 능력 성공률: 30%.`);if(p.contacted)note(p,`해킹 정보: ${t.name}님의 직업은 ${ROLES[t.role].name}입니다.`)}
  }else if(p.role==='police'){note(p,`${t.name}님의 진영은 ${mafiaSide(t)?'마피아':'시민'}입니다.`)}
- else if(p.role==='reporter'){r.pendingNewspaper={id:id(),targetName:t.name,targetRole:t.role};note(p,'취재 성공! 다음 날 신문을 통해 직업을 공개합니다.')}
+ else if(p.role==='reporter'){p.used=true;r.pendingNewspaper={id:id(),targetName:t.name,targetRole:t.role};note(p,'취재 성공! 다음 날 신문을 통해 직업을 공개합니다.')}
  else if(p.role==='medium'){note(p,`${t.name}님의 직업은 ${ROLES[t.role].name}입니다.`)}
  else if(p.role==='cleric'){if(!t.alive){t.alive=true;log(r,`${t.name}님이 부활했습니다.`);note(t,'성직자의 능력으로 부활했습니다.')}}}
  if(!falling.size)log(r,'이번 밤 사망자는 없습니다.');
