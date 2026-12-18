@@ -31,3 +31,59 @@ body{background:radial-gradient(ellipse at 30% 0%,#263a2e,#14201e 65%)}.header-a
 @media(prefers-reduced-motion:reduce){.toss-flight,.toss-disc{animation-duration:.01ms!important;animation-iteration-count:1!important}}
 /* Prevent the private result log behind the modal from spoiling the landing. */
 #rollDialog::backdrop{background:radial-gradient(ellipse at center,#26392f 0%,#111b18 56%,#0b1210 100%)}
+/* Phone landscape: full-width 3D plaza with a compact, optional control drawer. */
+.mobile-dock,.mobile-count{display:none}
+.world-tools{position:absolute;right:10px;bottom:11px;display:flex;gap:5px;align-items:center;z-index:130}
+.world-tools button{min-height:30px;padding:3px 10px;font-size:14px;border:1px solid #afc4ac88;background:#172922e8;color:#f0e6d1;border-radius:7px}
+.world-tools .camera-reset{position:static;font-size:11px}
+@media(orientation:landscape) and (max-height:620px){
+ body:has(#game:not([hidden])){height:100dvh;overflow:hidden;background:#14201e}
+ body:has(#game:not([hidden])) .site-header{display:none}
+ body:has(#game:not([hidden])) main{height:100dvh;max-width:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);margin:0}
+ #game:not([hidden]){height:100%;min-height:0;display:flex;flex-direction:column}
+ #game .room-header{margin:0;padding:3px 8px;min-height:35px;flex-shrink:0;background:#1a2a23;gap:5px}
+ #game .room-header>div:first-child{display:flex;align-items:center;gap:8px;min-width:0}
+ #game .room-header h1{margin:0;font-size:13px;white-space:nowrap}
+ #game .room-meta{font-size:10px;white-space:nowrap}
+ #game .room-actions{gap:5px;flex-shrink:0}
+ #game .room-actions button{font-size:10px;min-height:27px;padding:3px 7px}
+ #game .clock{font-size:16px}
+ #game .banner{margin:0;border-radius:0;flex-shrink:0;padding:3px 8px;font-size:11px}
+ #game .game-layout{position:relative;display:block;height:auto!important;min-height:0;flex:1;overflow:hidden;margin:0}
+ #game .world{height:100%;min-height:0;border:0;border-radius:0}
+ #game .world-viewport{height:100%;min-height:0;flex:1}
+ #game .world-footer{display:none}
+ #game .world-hud{top:7px;left:7px;gap:4px}
+ #game .world-phase{display:none}
+ #game .world-hint{font-size:10px;padding:4px 6px;max-width:200px}
+ #game .mobile-count{display:block;background:#172922dc;color:#eee9db;border:1px solid #9ba99a77;border-radius:6px;padding:2px 6px;font-size:10px}
+ #game .world-tools{left:7px;right:auto;bottom:43px}
+ #game .world-tools button{min-width:34px;min-height:30px;font-size:16px;padding:3px 7px}
+ #game .world-tools .camera-reset{font-size:10px}
+ #game .world-label{font-size:11px;padding:4px 6px;max-width:120px}
+ #game .mobile-dock{position:absolute;display:flex;z-index:151;bottom:4px;left:50%;transform:translateX(-50%);max-width:calc(100% - 14px);gap:4px;background:#15251fed;border:1px solid #6d907981;border-radius:10px;padding:4px}
+ #game .mobile-dock button{min-width:58px;min-height:33px;font-size:12px;padding:4px 8px;color:#f0ece0;background:#253b31;border:1px solid #53735e}
+ #game .mobile-dock button[aria-pressed="true"]{background:#e8bc75;color:#1d211a;border-color:#e8bc75}
+ #game .sidebar{position:absolute;display:none;right:5px;top:5px;bottom:47px;width:min(290px,43%);z-index:150;border-radius:10px;padding:5px;background:#15241fed;border:1px solid #70917b;overflow-y:auto;box-shadow:0 4px 20px #0007}
+ #game[data-mobile-tab="action"] .sidebar,#game[data-mobile-tab="chat"] .sidebar,#game[data-mobile-tab="records"] .sidebar{display:flex}
+ #game .sidebar>.panel{display:none;padding:9px;margin:0;border-radius:8px}
+ #game[data-mobile-tab="action"] #hostPanel:not([hidden]),#game[data-mobile-tab="action"] #actionPanel,#game[data-mobile-tab="chat"] #chatPanel,#game[data-mobile-tab="records"] #personal:not([hidden]),#game[data-mobile-tab="records"] #villageLog{display:block}
+ #game .sidebar button{min-height:34px;font-size:12px;padding:6px 8px}
+ #game .sidebar .action-buttons button{white-space:normal;min-height:34px;font-size:11px}
+ #game .sidebar .targets{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #game .sidebar .panel h2{font-size:14px}
+ #game .sidebar .hint{font-size:12px}
+ #game .sidebar .chat{height:clamp(60px,27dvh,170px)}
+ #game .judgment-overlay{top:8px;right:9px}
+ #game[data-mobile-tab="action"] .judgment-overlay{right:calc(min(290px,43%) + 12px)}
+ #game #worldFallback{padding:15px}
+}
+@media(orientation:landscape) and (max-height:620px) and (max-width:670px){
+ #game .room-header h1{font-size:11px}#game .room-meta{font-size:9px}#game .room-meta .compact{font-size:9px;min-height:23px;padding:2px 4px}
+ #game .mobile-dock button{min-width:46px;font-size:11px;padding:4px 7px}
+ #game .sidebar{width:44%}#game[data-mobile-tab="action"] .judgment-overlay{right:46%}
+ #game .world-hint{max-width:160px;font-size:9px}
+}
+
+.mobile-roster{display:none}
+@media(orientation:landscape) and (max-height:620px){#game[data-mobile-tab="records"] #mobileRosterPanel{display:block}#mobileRoster{display:grid;grid-template-columns:1fr;gap:4px}#mobileRoster .player{min-width:0;padding:5px;font-size:12px}#mobileRoster .avatar{width:25px;height:25px;flex:0 0 25px}#mobileRoster .name{font-size:12px}#game #worldFallback{padding-bottom:60px}}
