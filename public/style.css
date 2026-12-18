@@ -139,3 +139,37 @@ body{background:radial-gradient(ellipse at 30% 0%,#263a2e,#14201e 65%)}.header-a
 .investigation-foot{font-size:12px;color:#becfc1;margin:11px 0}
 .investigation-card button{min-height:40px}
 @media(orientation:landscape) and (max-height:520px){.investigation-dialog{width:min(92vw,380px);padding:7px}.investigation-card{padding:3px 10px}.investigation-emblem{width:34px;height:34px;font-size:20px;margin:0 auto 4px}.investigation-kicker{margin:3px 0;font-size:10px}.investigation-card h2{font-size:22px;margin:3px 0 7px}.investigation-target{padding:6px;gap:2px}.investigation-target strong{font-size:17px}.investigation-result-label{margin:6px 0 3px}.investigation-result{font-size:24px;padding:7px}.investigation-foot{margin:5px 0;font-size:11px}.investigation-card button{min-height:34px}}
+
+/* Dawn summary, private effect notices and game results */
+.morning-dialog,.effect-dialog,.game-result-dialog{width:min(94vw,440px);max-height:94dvh;padding:13px;border:1px solid #85937d;background:#1d2c24;color:#f6eddb;border-radius:14px;overflow-y:auto}
+.morning-dialog::backdrop,.effect-dialog::backdrop,.game-result-dialog::backdrop{background:#091410d6}
+.morning-card,.effect-card,.game-result-card{text-align:center;padding:10px 12px}
+.morning-day,.effect-day,.game-result-kicker{font-size:12px;color:#d7c29a;margin:5px 0;line-height:1.3}
+.morning-card h2,.effect-card h2,.game-result-card h2{font-size:28px;line-height:1.15;margin:6px 0 15px;color:#f1ca86;font-weight:900}
+.morning-group{border:1px solid #7e6655;background:#3e2b28;border-radius:10px;margin:9px 0;padding:10px}
+.morning-group h3{font-size:13px;margin:0 0 6px;color:#f1ad94}
+.morning-list{display:grid;gap:4px}
+.morning-name{font-size:18px;font-weight:800;overflow-wrap:anywhere}
+.morning-none{font-size:16px;color:#ede4d3}
+.morning-revivals{border-color:#63856b;background:#294736}
+.morning-revivals h3{color:#b9e6b3}
+.morning-card button,.effect-card button,.game-result-card button{min-height:40px;margin-top:8px}
+.effect-card{--effect-accent:#dcc38b;--effect-bg:#344232}
+.effect-card.effect-good{--effect-accent:#a9e1b6;--effect-bg:#294737}
+.effect-card.effect-danger{--effect-accent:#f1a792;--effect-bg:#4b3029}
+.effect-card.effect-info{--effect-accent:#b6cfec;--effect-bg:#30404d}
+.effect-card h2{color:var(--effect-accent)}
+.effect-target{background:#24392e;border:1px solid #5c7565;padding:9px;border-radius:8px;font-size:18px;font-weight:800;margin:8px 0;overflow-wrap:anywhere}
+.effect-outcome{display:block;border:1px solid var(--effect-accent);border-radius:10px;background:var(--effect-bg);color:var(--effect-accent);padding:15px 8px;font-size:27px;line-height:1.2;overflow-wrap:anywhere}
+#effectMessage{font-size:14px;line-height:1.5;margin:12px 0}
+.effect-foot{font-size:11px;color:#bdcbbd;margin:5px 0}
+.game-result-dialog{width:min(94vw,680px)}
+.game-result-card h2{font-size:32px;color:#edc482;margin-bottom:8px}
+.game-result-loss h2{color:#f0ac98}
+#gameResultPersonal{font-size:14px;margin:5px 0 12px}
+.game-result-table{border:1px solid #5d7564;border-radius:8px;overflow:hidden;text-align:left}
+.game-result-row{display:grid;grid-template-columns:minmax(90px,1.4fr) minmax(75px,1fr) minmax(44px,.7fr) minmax(42px,.6fr);gap:6px;align-items:center;padding:8px;border-top:1px solid #53685866;font-size:13px;overflow-wrap:anywhere}
+.game-result-row strong{min-width:0;font-size:13px}
+.game-result-head{background:#344b3b;border:0;font-size:11px;color:#d0dfcc;font-weight:800}
+.result-self{background:#6f512d55}
+@media(orientation:landscape) and (max-height:520px){.morning-dialog,.effect-dialog,.game-result-dialog{padding:7px}.morning-card,.effect-card,.game-result-card{padding:3px 9px}.morning-day,.effect-day,.game-result-kicker{font-size:10px;margin:3px 0}.morning-card h2,.effect-card h2,.game-result-card h2{font-size:23px;margin:4px 0 8px}.morning-group{margin:4px 0;padding:6px}.morning-group h3{font-size:11px;margin-bottom:3px}.morning-name,.morning-none{font-size:14px}.effect-target{font-size:14px;padding:5px;margin:5px 0}.effect-outcome{font-size:21px;padding:8px}.effect-foot{font-size:10px;margin:4px 0}#effectMessage{font-size:12px;margin:7px 0}.morning-card button,.effect-card button,.game-result-card button{min-height:34px;margin-top:5px}.game-result-row{padding:5px 7px;font-size:11px}.game-result-row strong{font-size:11px}#gameResultPersonal{font-size:12px;margin:3px 0 6px}.game-result-table{max-height:52dvh;overflow:auto}.game-result-head{position:sticky;top:0}}

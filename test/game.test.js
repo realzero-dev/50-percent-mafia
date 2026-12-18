@@ -159,3 +159,58 @@ test('gatekeeper redirection reports the actual affected investigation target',(
  const result=g.state(r,r.players[1]).me.investigationResults[0];
  assert.equal(result.targetName,r.players[2].name);assert.equal(result.faction,'citizen');
 });
+
+test('night death and cleric resurrection are hidden on every player view until the same dawn',()=>{
+ const r=fixture(['mafia','cleric','police','doctor','mayor','medium','hacker']);
+ const [m,c,p,d,mayor,medium,h]=r.players;h.alive=false;
+ // A prior dead player can use dead chat during the night, not the not-yet-public victim.
+ g.chat(r,h,'previous death chat');
+ act(r,0,2);act(r,1,6);g.resolveNight(r);
+ assert.equal(r.phase,'nightResult');assert(!p.alive&&h.alive);
+ const hidden=r.pendingMorning;assert(hidden.id);assert.deepEqual(hidden.deaths,[{id:p.id,name:p.name}]);assert.deepEqual(hidden.revivals,[{id:h.id,name:h.name}]);
+ for(const q of r.players){
+   const v=g.state(r,q);assert.equal(v.players.find(x=>x.id===p.id).alive,true);assert.equal(v.players.find(x=>x.id===h.id).alive,false);
+   assert.equal(v.morningReport,null);assert(!JSON.stringify(v).includes(hidden.id));assert(!v.log.some(x=>x.includes('사망했습니다')||x.includes('부활했습니다')));
+   if(q===p){assert(v.me.alive);assert(!v.me.effectNotices.some(x=>x.kind==='death'));assert(!v.chat.some(x=>x.channel==='dead'))}
+   if(q===h){assert(!v.me.alive);assert(!v.me.inbox.some(x=>x.includes('부활했습니다')))}
+ }
+ assert.throws(()=>g.chat(r,p,'early ghost message'),/대화할 수 없습니다/);
+ g.chat(r,h,'still dead until dawn');
+ g.tick(r,r.deadline);
+ assert.equal(r.phase,'day');assert.equal(r.day,2);assert.equal(r.pendingMorning,null);
+ for(const q of r.players){const v=g.state(r,q);assert.equal(v.players.find(x=>x.id===p.id).alive,false);assert.equal(v.players.find(x=>x.id===h.id).alive,true);assert.deepEqual(v.morningReport,{id:hidden.id,nightDay:1,day:2,deaths:hidden.deaths,revivals:hidden.revivals});assert(v.log.some(x=>x.includes(p.name+'님이 밤에 사망')));assert(v.log.some(x=>x.includes(h.name+'님이 부활')))}
+ assert.equal(p.effectNotices.at(-1).kind,'death');assert.equal(p.effectNotices.at(-1).cause,'night');
+ assert.equal(h.effectNotices.length,0);assert(h.inbox.some(x=>x.includes('부활했습니다')));
+ for(const q of r.players.filter(q=>q!==p))assert(!g.state(r,q).me.effectNotices.some(x=>x.id===p.effectNotices.at(-1).id));
+});
+test('hacking victim and contacted hacker get private structured results during the same night',()=>{
+ const r=fixture(['mafia','hacker','police','doctor','mayor','medium']);
+ const [m,h,p,d]=r.players;h.contacted=true;act(r,1,2);g.resolveNight(r);
+ const hn=g.state(r,h).me.effectNotices[0],pn=g.state(r,p).me.effectNotices[0];
+ assert.deepEqual(hn,{id:hn.id,day:1,kind:'hackRole',targetName:p.name,targetRole:'police'});
+ assert.deepEqual(pn,{id:pn.id,day:1,kind:'hacked',chance:30,affectedNight:2});
+ assert.equal(g.state(r,p).me.nextChance,30);
+ for(const q of [m,d,r.players[4],r.players[5]]){const v=g.state(r,q);assert(!JSON.stringify(v).includes(hn.id));assert(!JSON.stringify(v).includes(pn.id));assert(!v.me.effectNotices.length)}
+});
+test('doctor and mad doctor and guard receive actual private effect categories with no attacker identity',()=>{
+ const a=fixture(['mafia','doctor','gate','police','mad','mayor','medium']);
+ const [m,d,gp,p,mad]=a.players;act(a,0,3);act(a,1,3);act(a,2,3);act(a,4,3);g.resolveNight(a);
+ assert(gp.alive&&p.alive);assert.equal(d.effectNotices[0].kind,'doctor');assert.equal(d.effectNotices[0].saved,true);
+ assert.equal(mad.effectNotices[0].outcome,'saved');assert.deepEqual(gp.effectNotices[0].effects.sort(),['공격','치료'].sort());
+ assert.equal(gp.effectNotices[0].targetName,p.name);assert(!('actor' in gp.effectNotices[0]));
+ assert(!p.effectNotices.length&&!m.effectNotices.length);
+ const b=fixture(['mafia','doctor','mad','police','mayor','medium']);act(b,1,3);act(b,2,4);g.resolveNight(b);assert.equal(b.players[1].effectNotices[0].saved,false);assert.equal(b.players[2].effectNotices[0].outcome,'killed');
+ const c=fixture(['mafia','gate','doctor','police','mayor']);act(c,1,3);g.resolveNight(c);assert.deepEqual(c.players[1].effectNotices[0].effects,[]);
+});
+test('zombie conversion stays secret in the morning report; game end reveals all roles and stable result ID',()=>{
+ const a=fixture(['mafia','zombie','police','doctor','mayor','medium']);act(a,0,1);g.resolveNight(a);g.tick(a,a.deadline);
+ assert.deepEqual(a.morningReport.deaths,[]);assert.deepEqual(a.morningReport.revivals,[]);assert(!a.log.some(x=>x.includes('좀비로 전향')));
+ const b=fixture(['mafia','police','mad','mayor']);act(b,2,0);g.resolveNight(b);assert.equal(g.state(b,b.players[1]).winner,null);g.tick(b,b.deadline);
+ const v=g.state(b,b.players[1]);assert.equal(v.phase,'ended');assert.equal(v.winner,'시민');assert(v.resultId);assert.equal(v.morningReport.deaths[0].id,b.players[0].id);assert(v.players.every(p=>p.role&&typeof p.alive==='boolean'&&p.team));assert.equal(g.state(b,b.players[2]).resultId,v.resultId);
+ g.reset(b);assert.equal(b.resultId,null);assert.equal(b.morningReport,null);assert(b.players.every(p=>p.effectNotices.length===0));
+});
+test('judgment death gets a private death notice only when the verdict is finalized',()=>{
+ const r=fixture(['mafia','doctor','police','medium'],[true]);r.phase='vote';r.votes.set(r.players[0].id,r.players[2].id);g.resolveVote(r,1000);
+ g.tick(r,r.deadline);assert.equal(r.judgment.stage,'final');assert.equal(r.players[2].effectNotices.length,0);
+ g.tick(r,r.deadline);assert.equal(r.players[2].effectNotices[0].kind,'death');assert.equal(r.players[2].effectNotices[0].cause,'judgment');
+});
