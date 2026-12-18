@@ -13,7 +13,7 @@ test('Mafia attack kills hacker and blocks contact',()=>{let r=fixture(['mafia',
 test('zombie remains dormant until lethal Mafia attack then can act',()=>{let r=fixture(['mafia','zombie','police','doctor','mayor','medium']);assert(!g.canAct(r.players[1]));act(r,0,1);g.resolveNight(r);assert(r.players[1].alive);assert(r.players[1].turned);assert(g.countedMafia(r.players[1]));assert(g.canAct(r.players[1]));r.phase='night';r.day=2;act(r,1,2);g.resolveNight(r);assert(!r.players[2].alive)});
 test('gatekeeper receives attack, treatment, hacking; original target stays safe',()=>{let r=fixture(['mafia','gate','police','doctor','hacker','mayor','medium']);act(r,0,2);act(r,1,2);act(r,3,2);act(r,4,2);g.resolveNight(r);assert(r.players[1].alive);assert(r.players[2].alive);assert.equal(r.players[1].hackedNight,2);assert.equal(r.players[2].hackedNight,0);let b=fixture(['mafia','gate','police','doctor','mayor']);act(b,0,2);act(b,1,2);g.resolveNight(b);assert(!b.players[1].alive);assert(b.players[2].alive)});
 test('medium and cleric target dead players, resurrection limited to one attempt',()=>{let r=fixture(['mafia','medium','cleric','doctor','police','mayor']);r.players[4].alive=false;assert(g.targets(r,r.players[1]).includes(r.players[4]));act(r,1,4);act(r,2,4);g.resolveNight(r);assert(r.players[1].inbox.some(x=>x.includes('경찰')));assert(r.players[4].alive);assert(r.players[2].used);assert(!g.canAct(r.players[2]))});
-test('reporter discloses role, police gets private faction',()=>{let r=fixture(['mafia','reporter','police','doctor','mayor']);act(r,1,0);act(r,2,0);g.resolveNight(r);assert(r.log.some(x=>x.includes('취재 결과')));assert(r.players[2].inbox.some(x=>x.includes('진영은 마피아')));assert(r.players[1].used)});
+test('reporter discloses role, police gets private faction',()=>{let r=fixture(['mafia','reporter','police','doctor','mayor']);act(r,1,0);act(r,2,0);g.resolveNight(r);assert(!r.log.some(x=>x.includes('취재 결과')));assert(r.players[2].inbox.some(x=>x.includes('진영은 마피아')));assert(r.players[1].used);g.tick(r,r.deadline);assert(r.log.some(x=>x.includes('취재 결과')))});
 test('judgment toss hides result; mayor success rerolls exactly once and final result stays visible',()=>{
  let r=fixture(['mafia','mayor','doctor','police','medium'],[true,true,false]);r.phase='vote';for(let i of [0,1,2,4])r.votes.set(r.players[i].id,r.players[3].id);
  g.resolveVote(r,Date.now());const m=r.players[1],t=r.players[3];
@@ -90,4 +90,22 @@ test('simultaneous hacker contact and zombie conversion produce two distinct pri
  assert.equal(z.contactNotices[0].id,m.contactNotices[0].id);
  assert.equal(h.contactNotices[0].id,m.contactNotices[1].id);
  assert.deepEqual(g.state(r,p).me.contactNotices,[]);
+});
+
+test('report is private until dawn, then all players get the same public newspaper without reporter identity',()=>{
+ const r=fixture(['mafia','reporter','doctor','police','mayor']);
+ act(r,1,0);g.resolveNight(r);
+ assert.equal(r.phase,'nightResult');assert(r.pendingNewspaper);const queued=r.pendingNewspaper;
+ for(const p of r.players){const v=g.state(r,p);assert.equal(v.newspaper,null);assert(!JSON.stringify(v).includes(queued.id));assert(!v.log.some(x=>x.includes('취재 결과')))}
+ g.tick(r,r.deadline);
+ assert.equal(r.phase,'day');assert.equal(r.day,2);
+ for(const p of r.players){const n=g.state(r,p).newspaper;assert.deepEqual(n,{id:queued.id,day:2,targetName:r.players[0].name,targetRole:'mafia'});assert(!('reporter' in n));assert(g.state(r,p).log.some(x=>x.includes('취재 결과')))}
+ assert.equal(r.pendingNewspaper,null);assert(r.players[1].used);
+ r.phase='ended';g.reset(r);assert.equal(r.pendingNewspaper,null);assert.equal(r.newspaper,null);
+ g.start(r);assert.equal(r.newspaper,null);
+});
+test('failed or skipped reporting never publishes a newspaper; terminal night still publishes successful report',()=>{
+ const a=fixture(['mafia','reporter','doctor','police','mayor'],[false]);act(a,1,0);g.resolveNight(a);g.tick(a,a.deadline);assert.equal(a.newspaper,null);assert(a.players[1].used);
+ const b=fixture(['mafia','reporter','doctor','police','mayor']);g.rollNight(b,b.players[1]);g.resolveNight(b);g.tick(b,b.deadline);assert.equal(b.newspaper,null);assert(b.players[1].used);
+ const c=fixture(['mafia','reporter','mad','mayor']);act(c,1,0);act(c,2,0);g.resolveNight(c);g.tick(c,c.deadline);assert.equal(c.phase,'ended');assert.equal(c.newspaper.targetRole,'mafia');
 });

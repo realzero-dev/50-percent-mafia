@@ -101,3 +101,23 @@ body{background:radial-gradient(ellipse at 30% 0%,#263a2e,#14201e 65%)}.header-a
 #contactMessage{font-size:14px;line-height:1.55;color:#e1e1ce;margin:14px 0}
 .contact-card button{min-height:42px}
 @media(orientation:landscape) and (max-height:520px){.contact-dialog{width:min(92vw,380px);padding:8px}.contact-card{padding:4px 10px}.contact-emblem{width:38px;height:38px;font-size:22px;margin:0 auto 3px}.contact-card h2{font-size:24px;margin:4px 0 9px}.contact-partner{gap:2px;padding:7px}.contact-partner strong{font-size:18px}#contactMessage{font-size:12px;margin:8px 0}.contact-card button{min-height:34px}}
+
+/* Broadsheet: public morning role reveal. */
+.newspaper-dialog{width:min(94vw,440px);max-height:94dvh;padding:0;border:1px solid #84704b;border-radius:5px;background:#ebd9ae;color:#2b251d;box-shadow:0 16px 65px #000b;overflow:auto}
+.newspaper-dialog::backdrop{background:#0a1611d6}
+.newspaper{font-family:Georgia,"Noto Serif KR","Batang",serif;padding:22px 24px 18px;background:repeating-linear-gradient(0deg,#c8a97114 0 1px,transparent 1px 5px),linear-gradient(100deg,#ddc69b,#f6e5bd 15%,#efe0bb 85%,#d9c29a)}
+.newspaper-masthead{display:flex;justify-content:space-between;align-items:end;gap:12px;border-bottom:3px double #51402b;padding:0 0 8px;margin-bottom:3px;font-weight:900;font-size:25px;color:#35291f;line-height:1}
+.newspaper-masthead span+span{font-size:11px;font-weight:600;white-space:nowrap}
+.newspaper-rule{height:1px;background:#6c5639;margin-bottom:16px}
+.newspaper-kicker{text-align:center;font-size:11px;font-weight:800;letter-spacing:2px;color:#80542e;margin:8px 0 6px}
+.newspaper h2{text-align:center;font-size:34px;line-height:1.1;margin:0 0 14px;color:#342a20;font-weight:900;letter-spacing:-.04em}
+.newspaper-article{text-align:center;border-top:1px solid #8e744d;border-bottom:1px solid #8e744d;padding:14px 6px 16px;overflow-wrap:anywhere;background:#fff4d21a}
+.newspaper-article p{font-size:17px;line-height:1.3;margin:0 0 9px}
+.newspaper-article strong{font-size:20px}
+.newspaper-role{font-size:34px;font-weight:900;line-height:1.2;color:#813b2c;animation:newspaper-reveal .48s ease-out both}
+.newspaper-foot{text-align:center;font:12px/1.5 system-ui,sans-serif;color:#65513b;margin:12px 0}
+.newspaper button{background:#513b2a;color:#fff1d4;border:1px solid #513b2a;border-radius:4px;min-height:40px;font-weight:800}
+.newspaper button:hover{background:#71533b;color:#fff1d4}
+@keyframes newspaper-reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(orientation:landscape) and (max-height:520px){.newspaper{padding:12px 20px}.newspaper-masthead{font-size:19px;padding-bottom:5px}.newspaper-rule{margin-bottom:6px}.newspaper-kicker{margin:4px 0}.newspaper h2{font-size:25px;margin:0 0 7px}.newspaper-article{padding:8px 5px}.newspaper-article p{font-size:14px;margin:0 0 4px}.newspaper-article strong{font-size:16px}.newspaper-role{font-size:25px}.newspaper-foot{margin:6px 0;font-size:11px}.newspaper button{min-height:34px}}
+@media(prefers-reduced-motion:reduce){.newspaper-role{animation:none}}
