@@ -38,3 +38,29 @@ test('judgment remains visible briefly when no mayor is present before finalizin
 test('night roll unlocks target selection privately and resolution does not reroll',()=>{const r=fixture(['mafia','police','doctor','mayor'],[true,false]);const [m,p,d]=r.players;let v=g.state(r,m).me;assert(v.canRoll);assert(!v.canNight);assert.deepEqual(v.targets,[]);assert.throws(()=>g.submitNight(r,m,p.id),/먼저 능력 판정/);g.rollNight(r,m);v=g.state(r,m).me;assert(v.canNight&&v.nightRoll.success);assert(v.targets.includes(p.id));assert.equal(g.state(r,p).me.rollResult,null);assert(!g.state(r,p).players.some(x=>x.rollResult));assert.throws(()=>g.rollNight(r,m));g.submitNight(r,m,p.id);assert.throws(()=>g.submitNight(r,m,d.id));g.rollNight(r,p);v=g.state(r,p).me;assert.equal(v.nightRoll.success,false);assert(!v.canNight&&!v.canRoll&&v.submitted);assert.throws(()=>g.submitNight(r,p,m.id));g.submitNight(r,d,null);assert.equal(r.phase,'nightResult');assert(!p.alive);assert.deepEqual(r.seen,[50,50]);assert.equal(g.state(r,p).me.rollResult.success,false)});
 test('no dead target means no roll; once-only ability is spent even after failed roll',()=>{const r=fixture(['mafia','cleric','reporter','doctor','mayor'],[false]);const [m,c,p,d]=r.players;assert(!g.state(r,c).me.canRoll);assert.throws(()=>g.rollNight(r,c));g.rollNight(r,p);g.submitNight(r,m,null);g.submitNight(r,d,null);assert.equal(r.phase,'nightResult');assert(p.used);assert(!c.used);assert.deepEqual(r.seen,[50]);});
 test('successful roll without target times out without effect',()=>{const r=fixture(['mafia','doctor','police','mayor'],[true]);g.rollNight(r,r.players[0]);g.tick(r,r.deadline);assert(r.players.every(p=>p.alive));assert.deepEqual(r.seen,[50]);assert.equal(r.phase,'nightResult');g.tick(r,r.deadline);g.nextNight(r,Date.now());assert(g.state(r,r.players[0]).me.canRoll);assert.equal(g.state(r,r.players[0]).me.nightRoll,null)});
+
+test('first successful contact creates a private stable notification for both players only',()=>{
+ const r=fixture(['mafia','hacker','police','doctor','mayor']);
+ const [m,h,police,doctor,mayor]=r.players;
+ assert.equal(g.state(r,h).me.contactNotice,null);assert.equal(g.state(r,m).me.contactNotice,null);
+ act(r,1,0);g.resolveNight(r);
+ const mn=g.state(r,m).me.contactNotice,hn=g.state(r,h).me.contactNotice;
+ assert.ok(mn.id);assert.deepEqual(mn,{id:hn.id,day:1,partnerName:h.name,partnerRole:'hacker'});
+ assert.deepEqual(hn,{id:mn.id,day:1,partnerName:m.name,partnerRole:'mafia'});
+ for(const p of [police,doctor,mayor]){
+   const st=g.state(r,p);assert.equal(st.me.contactNotice,null);
+   assert(!JSON.stringify(st).includes(mn.id));assert(!st.players.some(x=>x.contactNotice));
+ }
+ assert(!r.log.some(x=>x.includes('접선')));assert(g.countedMafia(h));
+ r.phase='night';r.day=2;act(r,1,0);g.resolveNight(r);
+ assert.deepEqual(g.state(r,m).me.contactNotice,mn);assert.deepEqual(g.state(r,h).me.contactNotice,hn);
+ r.phase='ended';g.reset(r);assert(r.players.every(p=>p.contactNotice===null));g.start(r);assert(r.players.every(p=>p.contactNotice===null));
+});
+test('failed, prevented, and redirected contact never generate contact success notifications',()=>{
+ const a=fixture(['mafia','hacker','police','doctor','mayor'],[false]);
+ act(a,1,0);g.resolveNight(a);assert(a.players.every(p=>p.contactNotice===null));
+ const b=fixture(['mafia','hacker','police','doctor','mayor']);
+ act(b,0,1);act(b,1,0);g.resolveNight(b);assert(b.players.every(p=>p.contactNotice===null));
+ const c=fixture(['mafia','hacker','gate','doctor','mayor']);
+ act(c,1,0);act(c,2,0);g.resolveNight(c);assert(c.players.every(p=>p.contactNotice===null));assert.equal(c.players[2].hackedNight,2);
+});
