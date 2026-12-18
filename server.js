@@ -1,7 +1,7 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const g=require('./game');const rooms=new Map();const publicDir=path.join(__dirname,'public');
-const assets={'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8']};
+const assets={'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/scene.js':['scene.js','text/javascript; charset=utf-8']};
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))}
 async function body(req){let chunks=[],size=0;for await(const c of req){size+=c.length;if(size>16384)throw Error('요청이 너무 큽니다.');chunks.push(c)}return JSON.parse(Buffer.concat(chunks).toString()||'{}')}
 function cleanName(v){let n=String(v||'').trim();g.requireThat(n.length>=1&&n.length<=16&&!/[\x00-\x1f\x7f]/.test(n),'닉네임은 1~16자로 입력하세요.');return n}
@@ -9,7 +9,7 @@ function auth(req){let code=String(req.headers['x-room']||'').toUpperCase(),toke
 function host(r,p){g.requireThat(r.host===p.id,'방장만 사용할 수 있습니다.')}
 function leave(r,p){if(r.phase==='lobby'||r.phase==='ended'){r.players=r.players.filter(x=>x!==p);if(!r.players.length)rooms.delete(r.code);else if(r.host===p.id)r.host=r.players[0].id}else{p.lastSeen=0;if(r.host===p.id){let q=r.players.find(x=>x!==p&&Date.now()-x.lastSeen<15000);if(q)r.host=q.id}}}
 const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost');const pathname=url.pathname;
- if(req.method==='GET'&&assets[pathname]){const [f,mime]=assets[pathname];res.writeHead(200,{'Content-Type':mime,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});return res.end(fs.readFileSync(path.join(publicDir,f)))}
+ if(req.method==='GET'&&assets[pathname]){const [f,mime]=assets[pathname];res.writeHead(200,{'Content-Type':mime,'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache','Content-Security-Policy':"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});return res.end(fs.readFileSync(path.join(publicDir,f)))}
  if(req.method==='GET'&&pathname==='/health')return json(res,200,{ok:true});
  if(req.method==='GET'&&pathname==='/api/roles')return json(res,200,g.ROLES);
  if(req.method==='GET'&&pathname==='/api/state'){const {r,p}=auth(req);return json(res,200,g.state(r,p))}
