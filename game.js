@@ -99,14 +99,52 @@ function resolveNight(r,now=Date.now()){
 }
 function beginVote(r,now){requireThat(r.phase==='day','토론 중에만 투표를 시작할 수 있습니다.');r.votes.clear();setPhase(r,'vote',now);log(r,'투표가 시작되었습니다.')}
 function vote(r,p,target,now=Date.now()){requireThat(r.phase==='vote'&&p.alive,'현재 투표할 수 없습니다.');requireThat(!r.votes.has(p.id),'이미 투표했습니다.');requireThat(target===null||(target!==p.id&&get(r,target)?.alive),'선택할 수 없는 대상입니다.');r.votes.set(p.id,target);if(alive(r).every(x=>r.votes.has(x.id)))resolveVote(r,now)}
-function resolveVote(r,now){if(r.phase!=='vote')return;const counts=new Map();for(const t of r.votes.values())if(t&&get(r,t)?.alive)counts.set(t,(counts.get(t)||0)+1);const max=Math.max(0,...counts.values());const top=[...counts].filter(([,n])=>n===max);if(top.length!==1){log(r,max?'최다 득표 동률: 심판 없이 밤으로 이동합니다.':'유효 투표 없음. 심판 없이 밤으로 이동합니다.');nextNight(r,now);return}const target=get(r,top[0][0]);r.judgment={target:target.id,initialDeath:r.roll(50),death:null,used:false,counts:[...counts].map(([id,n])=>({id,n}))};r.judgment.death=r.judgment.initialDeath;setPhase(r,'judgment',now);log(r,`${target.name}님이 심판대에 올랐습니다. 최초 판정: ${r.judgment.death?'사망':'생존'}.`);if(!alive(r).some(p=>p.role==='mayor'))r.deadline=now+6000}
-function finalJudgment(r,now){if(r.phase!=='judgment')return;const j=r.judgment,t=get(r,j.target);if(j.death)t.alive=false;log(r,`${t.name}님 최종 심판: ${j.death?'사망':'생존'}.`);nextNight(r,now)}
-function mayor(r,p,use,now=Date.now()){requireThat(r.phase==='judgment'&&p.alive&&p.role==='mayor'&&!r.judgment.used,'재판정할 수 없습니다.');r.judgment.used=true;if(use){if(recordRoll(r,p,'mayor',50).success){r.judgment.death=r.roll(50);log(r,'마을 이장의 재판정이 성공했습니다.')}else log(r,'마을 이장 능력 실패: 최초 결과 유지.')}else log(r,'재판정을 사용하지 않았습니다.');finalJudgment(r,now)}
-function tick(r,now=Date.now()){if(!r.deadline||now<r.deadline)return;switch(r.phase){case 'day':beginVote(r,now);break;case 'vote':resolveVote(r,now);break;case 'judgment':finalJudgment(r,now);break;case 'night':resolveNight(r,now);break;case 'nightResult':nextDay(r,now);break;}}
+const JUDGMENT_TOSS_MS=2100,MAYOR_TOSS_MS=3000,JUDGMENT_FINAL_MS=4500;
+function judgmentStage(r,stage,now,duration){r.judgment.stage=stage;r.judgment.stageStartedAt=now;r.deadline=now+duration;}
+function resolveVote(r,now=Date.now()){
+ if(r.phase!=='vote')return;
+ const counts=new Map();for(const t of r.votes.values())if(t&&get(r,t)?.alive)counts.set(t,(counts.get(t)||0)+1);
+ const max=Math.max(0,...counts.values()),top=[...counts].filter(([,n])=>n===max);
+ if(top.length!==1){log(r,max?'최다 득표 동률: 심판 없이 밤으로 이동합니다.':'유효 투표 없음. 심판 없이 밤으로 이동합니다.');nextNight(r,now);return}
+ const target=get(r,top[0][0]),initialDeath=r.roll(50);
+ r.judgment={id:id(),target:target.id,initialDeath,death:initialDeath,used:false,rerolled:false,abilitySuccess:null,rerollDeath:null,counts:[...counts].map(([id,n])=>({id,n}))};
+ r.phase='judgment';judgmentStage(r,'initial',now,JUDGMENT_TOSS_MS);log(r,`${target.name}님이 심판대에 올랐습니다. 동전을 던집니다.`);
+}
+function showFinalJudgment(r,now){
+ const j=r.judgment,t=get(r,j.target);
+ judgmentStage(r,'final',now,JUDGMENT_FINAL_MS);
+ log(r,`${t.name}님 최종 심판: ${j.death?'사망':'생존'}.`);
+}
+function advanceJudgment(r,now){
+ if(r.phase!=='judgment'||!r.judgment)return;
+ const j=r.judgment,t=get(r,j.target);
+ switch(j.stage){
+ case 'initial':
+  log(r,`${t.name}님 최초 판정: ${j.initialDeath?'사망':'생존'}.`);
+  if(alive(r).some(p=>p.role==='mayor'))judgmentStage(r,'decision',now,r.settings.judgment*1000);else showFinalJudgment(r,now);
+  break;
+ case 'decision':showFinalJudgment(r,now);break;
+ case 'mayor':
+  if(j.abilitySuccess){j.rerolled=true;j.death=j.rerollDeath;log(r,'마을 이장 능력 성공! 심판 동전을 다시 던집니다.');judgmentStage(r,'reroll',now,JUDGMENT_TOSS_MS);}
+  else{log(r,'마을 이장 능력 실패: 최초 결과 유지.');showFinalJudgment(r,now);}
+  break;
+ case 'reroll':showFinalJudgment(r,now);break;
+ case 'final':finalJudgment(r,now);break;
+ }
+}
+function finalJudgment(r,now){if(r.phase!=='judgment'||r.judgment?.stage!=='final')return;const j=r.judgment,t=get(r,j.target);if(j.death)t.alive=false;nextNight(r,now)}
+function mayor(r,p,use,now=Date.now()){
+ requireThat(r.phase==='judgment'&&r.judgment.stage==='decision'&&p.alive&&p.role==='mayor'&&!r.judgment.used,'재판정할 수 없습니다.');
+ const j=r.judgment;j.used=true;
+ if(use){const result=recordRoll(r,p,'mayor',50);j.abilitySuccess=result.success;if(result.success)j.rerollDeath=r.roll(50);log(r,'마을 이장이 재판정 능력을 시도했습니다.');judgmentStage(r,'mayor',now,MAYOR_TOSS_MS);}
+ else{log(r,'재판정을 사용하지 않았습니다.');showFinalJudgment(r,now)}
+}
+function publicJudgment(r){if(r.phase!=='judgment'||!r.judgment)return null;const j=r.judgment,pending=['initial','mayor','reroll'].includes(j.stage);return {id:j.id,target:j.target,stage:j.stage,stageStartedAt:j.stageStartedAt,used:j.used,rerolled:j.rerolled,initialDeath:j.stage==='initial'?null:j.initialDeath,death:pending?null:j.death,counts:j.counts};}
+function tick(r,now=Date.now()){if(!r.deadline||now<r.deadline)return;switch(r.phase){case 'day':beginVote(r,now);break;case 'vote':resolveVote(r,now);break;case 'judgment':advanceJudgment(r,now);break;case 'night':resolveNight(r,now);break;case 'nightResult':nextDay(r,now);break;}}
 function state(r,p,now=Date.now()){
  const visibleTeam=r.players.filter(q=>q.id!==p.id&&((p.role==='mafia'&&(q.role==='hacker'&&q.contacted||q.role==='zombie'&&q.turned))||(p.role==='hacker'&&p.contacted&&(q.role==='mafia'||q.role==='zombie'&&q.turned))||(p.role==='zombie'&&p.turned&&(q.role==='mafia'||q.role==='hacker'&&q.contacted))));
  const nightRoll=currentRoll(r,p),canSkipNight=r.phase==='night'&&canAct(p)&&targets(r,p).length>0&&!r.actions.has(p.id),canRoll=canSkipNight&&!nightRoll,canNight=canSkipNight&&nightRoll?.success===true,canVote=r.phase==='vote'&&p.alive&&!r.votes.has(p.id);
- return {code:r.code,practice:r.practice?{role:r.practice.role}:null,phase:r.phase,day:r.day,deadline:r.deadline,serverTime:now,host:r.host,settings:r.settings,roles:r.roles||defaultRoles(r.players.length),players:r.players.map(q=>({id:q.id,name:q.name,alive:q.alive,bot:q.bot===true,online:q.bot||now-q.lastSeen<12000,...(r.phase==='ended'?{role:q.role,team:mafiaSide(q)?'마피아':'시민'}:{})})),me:{id:p.id,role:p.role,alive:p.alive,team:p.role?(mafiaSide(p)?'마피아':'시민'):null,contacted:p.contacted,turned:p.turned,used:p.used,chance:chance(r,p),nextChance:p.hackedNight===r.day+1?30:50,inbox:p.inbox,allies:visibleTeam.map(q=>({id:q.id,name:q.name,role:q.role})),nightRoll,rollResult:p.rollResult,canRoll,canNight,canSkipNight,canVote,canJudge:r.phase==='judgment'&&p.alive&&p.role==='mayor'&&!r.judgment.used,submitted:r.phase==='night'?r.actions.has(p.id):r.phase==='vote'?r.votes.has(p.id):false,targets:canNight?targets(r,p).map(x=>x.id):canVote?alive(r).filter(x=>x.id!==p.id).map(x=>x.id):[]},log:r.log,chat:r.chat.filter(c=>c.channel==='public'||c.channel==='mafia'&&countedMafia(p)||c.channel==='dead'&&!p.alive),progress:r.phase==='night'?{done:r.actions.size,total:eligible(r).length}:r.phase==='vote'?{done:r.votes.size,total:alive(r).length}:null,judgment:r.phase==='judgment'?r.judgment:null,winner:r.winner};
+ return {code:r.code,practice:r.practice?{role:r.practice.role}:null,phase:r.phase,day:r.day,deadline:r.deadline,serverTime:now,host:r.host,settings:r.settings,roles:r.roles||defaultRoles(r.players.length),players:r.players.map(q=>({id:q.id,name:q.name,alive:q.alive,bot:q.bot===true,online:q.bot||now-q.lastSeen<12000,...(r.phase==='ended'?{role:q.role,team:mafiaSide(q)?'마피아':'시민'}:{})})),me:{id:p.id,role:p.role,alive:p.alive,team:p.role?(mafiaSide(p)?'마피아':'시민'):null,contacted:p.contacted,turned:p.turned,used:p.used,chance:chance(r,p),nextChance:p.hackedNight===r.day+1?30:50,inbox:p.inbox,allies:visibleTeam.map(q=>({id:q.id,name:q.name,role:q.role})),nightRoll,rollResult:p.rollResult,canRoll,canNight,canSkipNight,canVote,canJudge:r.phase==='judgment'&&r.judgment.stage==='decision'&&p.alive&&p.role==='mayor'&&!r.judgment.used,submitted:r.phase==='night'?r.actions.has(p.id):r.phase==='vote'?r.votes.has(p.id):false,targets:canNight?targets(r,p).map(x=>x.id):canVote?alive(r).filter(x=>x.id!==p.id).map(x=>x.id):[]},log:r.log,chat:r.chat.filter(c=>c.channel==='public'||c.channel==='mafia'&&countedMafia(p)||c.channel==='dead'&&!p.alive),progress:r.phase==='night'?{done:r.actions.size,total:eligible(r).length}:r.phase==='vote'?{done:r.votes.size,total:alive(r).length}:null,judgment:publicJudgment(r),winner:r.winner};
 }
 function chat(r,p,message){let channel;if(!p.alive)channel='dead';else if(r.phase==='night'&&countedMafia(p))channel='mafia';else if(['day','vote','lobby','ended'].includes(r.phase))channel='public';else throw Error('현재 대화할 수 없습니다.');requireThat(typeof message==='string'&&message.trim().length>0&&message.trim().length<=300,'메시지는 1~300자로 입력하세요.');r.chat.push({id:id(),name:p.name,text:message.trim(),channel});if(r.chat.length>200)r.chat.shift()}
 function reset(r){requireThat(r.phase==='ended','게임 종료 후에만 대기실로 돌아갈 수 있습니다.');r.phase='lobby';r.day=0;r.deadline=0;r.winner=null;r.judgment=null;r.actions.clear();r.nightRolls.clear();r.votes.clear();r.chat=[];r.log=['새 게임을 준비합니다.'];for(const p of r.players)Object.assign(p,{role:null,alive:true,contacted:false,turned:false,hackedNight:0,used:false,rollResult:null,inbox:[]})}
