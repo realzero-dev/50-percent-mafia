@@ -3,6 +3,7 @@ package dev.realzero.mafia50;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.DialogInterface;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.net.Uri;
@@ -98,7 +99,9 @@ public final class MainActivity extends Activity {
         offline.addView(hint);
         Button retry = new Button(this);
         retry.setText("다시 연결");
-        retry.setOnClickListener(v -> game.loadUrl(HOME));
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { game.loadUrl(HOME); }
+        });
         offline.addView(retry);
         offline.setVisibility(View.GONE);
         root.addView(game, new FrameLayout.LayoutParams(-1,-1));
@@ -132,7 +135,9 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (offline.getVisibility() != View.VISIBLE && game.canGoBack()) { game.goBack(); return; }
         new AlertDialog.Builder(this).setTitle("50% 마피아").setMessage("앱을 종료하시겠습니까?")
-            .setNegativeButton("계속 플레이", null).setPositiveButton("종료", (d,w) -> finish()).show();
+            .setNegativeButton("계속 플레이", null).setPositiveButton("종료", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int which) { finish(); }
+            }).show();
     }
     @Override protected void onDestroy() {
         if (game != null) { game.stopLoading(); game.destroy(); }
