@@ -130,3 +130,32 @@ test('cleric retains original single-roll rule after failure',()=>{
  assert.equal(g.rollNight(r,c).success,false);g.resolveNight(r);assert(c.used);
  g.tick(r,r.deadline);g.nextNight(r,Date.now());assert(!g.state(r,c).me.canRoll);
 });
+
+test('police result reveals faction only, privately, including uncontacted hacker and dormant zombie',()=>{
+ for(const [role,faction] of [['hacker','mafia'],['zombie','citizen'],['mafia','mafia'],['doctor','citizen']]){
+   const roles=role==='mafia'?['mafia','police','doctor','mayor','medium']:['mafia','police',role,'mayor','medium'];
+   const r=fixture(roles),p=r.players[1],idx=role==='mafia'?0:2,t=r.players[idx];
+   act(r,1,idx);g.resolveNight(r);
+   const result=g.state(r,p).me.investigationResults[0];
+   assert.deepEqual(result,{id:result.id,day:1,kind:'police',targetName:t.name,faction});
+   assert(!('targetRole' in result));
+   for(const q of r.players.filter(q=>q!==p)){const other=g.state(r,q);assert.deepEqual(other.me.investigationResults,[]);assert(!JSON.stringify(other).includes(result.id))}
+   assert(!r.log.some(x=>x.includes('진영은')));
+ }
+});
+test('medium only receives a private deceased player role after a successful action; failures do not reveal',()=>{
+ const r=fixture(['mafia','medium','police','doctor','mayor','hacker']);
+ const m=r.players[1],t=r.players[5];t.alive=false;
+ act(r,1,5);g.resolveNight(r);
+ const result=g.state(r,m).me.investigationResults[0];
+ assert.deepEqual(result,{id:result.id,day:1,kind:'medium',targetName:t.name,targetRole:'hacker'});
+ for(const q of r.players.filter(q=>q!==m)){const other=g.state(r,q);assert.deepEqual(other.me.investigationResults,[]);assert(!JSON.stringify(other).includes(result.id))}
+ r.phase='ended';g.reset(r);assert(r.players.every(p=>p.investigationResults.length===0));
+ for(const role of ['medium','police']){const a=fixture(['mafia',role,'doctor','mayor','hacker'],[false]);if(role==='medium')a.players[4].alive=false;act(a,1,4);g.resolveNight(a);assert(a.players.every(p=>p.investigationResults.length===0))}
+});
+test('gatekeeper redirection reports the actual affected investigation target',()=>{
+ const r=fixture(['mafia','police','gate','doctor','mayor','hacker']);
+ act(r,1,5);act(r,2,5);g.resolveNight(r);
+ const result=g.state(r,r.players[1]).me.investigationResults[0];
+ assert.equal(result.targetName,r.players[2].name);assert.equal(result.faction,'citizen');
+});

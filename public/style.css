@@ -121,3 +121,21 @@ body{background:radial-gradient(ellipse at 30% 0%,#263a2e,#14201e 65%)}.header-a
 @keyframes newspaper-reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(orientation:landscape) and (max-height:520px){.newspaper{padding:12px 20px}.newspaper-masthead{font-size:19px;padding-bottom:5px}.newspaper-rule{margin-bottom:6px}.newspaper-kicker{margin:4px 0}.newspaper h2{font-size:25px;margin:0 0 7px}.newspaper-article{padding:8px 5px}.newspaper-article p{font-size:14px;margin:0 0 4px}.newspaper-article strong{font-size:16px}.newspaper-role{font-size:25px}.newspaper-foot{margin:6px 0;font-size:11px}.newspaper button{min-height:34px}}
 @media(prefers-reduced-motion:reduce){.newspaper-role{animation:none}}
+
+/* Private investigation results */
+.investigation-dialog{width:min(92vw,400px);max-height:94dvh;padding:12px;border:1px solid #65877a;background:#182722;color:#f2ecde;border-radius:14px}
+.investigation-dialog::backdrop{background:#091410d9}
+.investigation-card{text-align:center;padding:12px 14px;--investigation-accent:#a4ddb0;--investigation-tint:#2c4938}
+.investigation-card.investigation-mafia{--investigation-accent:#edab91;--investigation-tint:#52372d}
+.investigation-card.investigation-medium{--investigation-accent:#cbb5ef;--investigation-tint:#3c3450}
+.investigation-emblem{width:60px;height:60px;margin:0 auto 10px;display:grid;place-items:center;border:2px solid var(--investigation-accent);border-radius:50%;color:var(--investigation-accent);background:var(--investigation-tint);font-size:34px}
+.investigation-kicker{color:#d3d3bd;font-size:12px;margin:5px 0}
+.investigation-card h2{color:var(--investigation-accent);font-size:28px;margin:3px 0 13px}
+.investigation-target{background:#23382e;border:1px solid #587267;border-radius:9px;padding:10px;display:grid;gap:5px;overflow-wrap:anywhere}
+.investigation-target span{font-size:12px;color:#b0c3b6}
+.investigation-target strong{font-size:22px}
+.investigation-result-label{font-size:12px;color:#d0dcd1;margin:12px 0 5px}
+.investigation-result{border:1px solid var(--investigation-accent);border-radius:9px;background:var(--investigation-tint);color:var(--investigation-accent);font-size:32px;line-height:1.2;font-weight:900;padding:12px;overflow-wrap:anywhere}
+.investigation-foot{font-size:12px;color:#becfc1;margin:11px 0}
+.investigation-card button{min-height:40px}
+@media(orientation:landscape) and (max-height:520px){.investigation-dialog{width:min(92vw,380px);padding:7px}.investigation-card{padding:3px 10px}.investigation-emblem{width:34px;height:34px;font-size:20px;margin:0 auto 4px}.investigation-kicker{margin:3px 0;font-size:10px}.investigation-card h2{font-size:22px;margin:3px 0 7px}.investigation-target{padding:6px;gap:2px}.investigation-target strong{font-size:17px}.investigation-result-label{margin:6px 0 3px}.investigation-result{font-size:24px;padding:7px}.investigation-foot{margin:5px 0;font-size:11px}.investigation-card button{min-height:34px}}
