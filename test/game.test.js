@@ -45,8 +45,8 @@ test('first successful contact creates a private stable notification for both pl
  assert.equal(g.state(r,h).me.contactNotice,null);assert.equal(g.state(r,m).me.contactNotice,null);
  act(r,1,0);g.resolveNight(r);
  const mn=g.state(r,m).me.contactNotice,hn=g.state(r,h).me.contactNotice;
- assert.ok(mn.id);assert.deepEqual(mn,{id:hn.id,day:1,partnerName:h.name,partnerRole:'hacker'});
- assert.deepEqual(hn,{id:mn.id,day:1,partnerName:m.name,partnerRole:'mafia'});
+ assert.ok(mn.id);assert.deepEqual(mn,{id:hn.id,day:1,kind:'hacker',partnerName:h.name,partnerRole:'hacker'});
+ assert.deepEqual(hn,{id:mn.id,day:1,kind:'hacker',partnerName:m.name,partnerRole:'mafia'});
  for(const p of [police,doctor,mayor]){
    const st=g.state(r,p);assert.equal(st.me.contactNotice,null);
    assert(!JSON.stringify(st).includes(mn.id));assert(!st.players.some(x=>x.contactNotice));
@@ -54,13 +54,40 @@ test('first successful contact creates a private stable notification for both pl
  assert(!r.log.some(x=>x.includes('접선')));assert(g.countedMafia(h));
  r.phase='night';r.day=2;act(r,1,0);g.resolveNight(r);
  assert.deepEqual(g.state(r,m).me.contactNotice,mn);assert.deepEqual(g.state(r,h).me.contactNotice,hn);
- r.phase='ended';g.reset(r);assert(r.players.every(p=>p.contactNotice===null));g.start(r);assert(r.players.every(p=>p.contactNotice===null));
+ r.phase='ended';g.reset(r);assert(r.players.every(p=>p.contactNotices.length===0));g.start(r);assert(r.players.every(p=>p.contactNotices.length===0));
 });
 test('failed, prevented, and redirected contact never generate contact success notifications',()=>{
  const a=fixture(['mafia','hacker','police','doctor','mayor'],[false]);
- act(a,1,0);g.resolveNight(a);assert(a.players.every(p=>p.contactNotice===null));
+ act(a,1,0);g.resolveNight(a);assert(a.players.every(p=>p.contactNotices.length===0));
  const b=fixture(['mafia','hacker','police','doctor','mayor']);
- act(b,0,1);act(b,1,0);g.resolveNight(b);assert(b.players.every(p=>p.contactNotice===null));
+ act(b,0,1);act(b,1,0);g.resolveNight(b);assert(b.players.every(p=>p.contactNotices.length===0));
  const c=fixture(['mafia','hacker','gate','doctor','mayor']);
- act(c,1,0);act(c,2,0);g.resolveNight(c);assert(c.players.every(p=>p.contactNotice===null));assert.equal(c.players[2].hackedNight,2);
+ act(c,1,0);act(c,2,0);g.resolveNight(c);assert(c.players.every(p=>p.contactNotices.length===0));assert.equal(c.players[2].hackedNight,2);
+});
+
+test('zombie conversion notifies only the zombie and its Mafia attacker',()=>{
+ const r=fixture(['mafia','zombie','police','doctor','mayor','medium']);
+ const [m,z,p,d]=r.players;
+ act(r,0,1);g.resolveNight(r);
+ const mn=g.state(r,m).me.contactNotices[0],zn=g.state(r,z).me.contactNotices[0];
+ assert.deepEqual(mn,{id:zn.id,day:1,kind:'zombie',partnerName:z.name,partnerRole:'zombie'});
+ assert.deepEqual(zn,{id:mn.id,day:1,kind:'zombie',partnerName:m.name,partnerRole:'mafia'});
+ assert(z.alive&&z.turned&&g.countedMafia(z));
+ for(const q of [p,d,r.players[4],r.players[5]]){const v=g.state(r,q);assert.deepEqual(v.me.contactNotices,[]);assert(!JSON.stringify(v).includes(mn.id))}
+ r.phase='night';r.day=2;act(r,0,1);g.resolveNight(r);assert.equal(m.contactNotices.length,1);assert.equal(z.contactNotices.length,1);
+});
+test('saved zombie does not turn or get a conversion notice',()=>{
+ const r=fixture(['mafia','zombie','doctor','police','mayor']);
+ act(r,0,1);act(r,2,1);g.resolveNight(r);
+ assert(r.players[1].alive&&!r.players[1].turned);assert(r.players.every(p=>p.contactNotices.length===0));
+});
+test('simultaneous hacker contact and zombie conversion produce two distinct private notices',()=>{
+ const r=fixture(['mafia','zombie','hacker','police','doctor','mayor','medium']);
+ act(r,0,1);act(r,2,0);g.resolveNight(r);
+ const [m,z,h,p]=r.players;
+ assert.deepEqual(m.contactNotices.map(n=>n.kind),['zombie','hacker']);
+ assert.equal(new Set(m.contactNotices.map(n=>n.id)).size,2);
+ assert.equal(z.contactNotices[0].id,m.contactNotices[0].id);
+ assert.equal(h.contactNotices[0].id,m.contactNotices[1].id);
+ assert.deepEqual(g.state(r,p).me.contactNotices,[]);
 });
