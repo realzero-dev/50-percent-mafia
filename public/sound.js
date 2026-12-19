@@ -1,7 +1,7 @@
 'use strict';
 /* Original, generated sound palette. No external audio, recordings or dependencies. */
 (function(){
- let ctx=null,master=null,enabled=false,musicTimer=null,step=0,mode='day',epoch=0,resuming=null,coinBuffer=null;
+ let ctx=null,master=null,enabled=false,music=null,mode='lobby',epoch=0,resuming=null,coinBuffer=null;
  const active=new Set();
  try{enabled=localStorage.getItem('mafia-audio')==='on'}catch{}
  const patterns={
@@ -44,9 +44,9 @@
  function start(){
   if(!enabled)return false;
   try{
-   if(!ctx){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return false;ctx=new Audio();master=ctx.createGain();master.connect(ctx.destination)}
-   master.gain.value=.82;resume();
-   if(!musicTimer){musicTimer=setInterval(ambience,4300);if(ctx.state==='running')ambience()}
+   if(!ctx){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return false;ctx=new Audio();master=ctx.createGain();master.connect(ctx.destination);music=window.MafiaMusic?.createMusic(ctx,master)||null}
+   master.gain.value=.82;
+   if(ctx.state==='running')music?.select(mode);else resume().then(()=>{if(enabled&&!document.hidden)music?.select(mode)});
    return true;
   }catch{return false}
  }
@@ -83,15 +83,9 @@
   const source=ctx.createBufferSource();source.buffer=coinBuffer;source.connect(master);active.add(source);
   source.onended=()=>{active.delete(source);source.disconnect()};source.start(ctx.currentTime);
  }
- function ambience(){
-  if(!enabled||document.hidden||mode==='ended')return;
-  const notes=mode==='night'?[146.83,174.61,196,130.81,164.81,110]:mode==='judgment'?[130.81,155.56,196,130.81]:mode==='vote'?[196,293.66,220,261.63]:[196,246.94,293.66,329.63,220,261.63];
-  const n=notes[step++%notes.length];
-  tone(n/2,0,3.5,.032);tone(n,0,2.5,.022,'triangle');tone(n*1.5,.8,2.1,.014,'sine');tone(notes[step%notes.length]*2,1.65,.8,.010);
- }
  function play(name){
   if(!enabled||document.hidden||!start())return;
-  const current=epoch,emit=()=>{if(current!==epoch||!enabled||document.hidden||ctx.state!=='running')return;if(name==='toss'||name==='reroll')coinSound();else for(const note of patterns[name]||patterns.click)tone(...note)};
+  const current=epoch,emit=()=>{if(current!==epoch||!enabled||document.hidden||ctx.state!=='running')return;if(name==='toss'||name==='reroll'){music?.duck(1.50);coinSound()}else{if(name!=='click'&&name!=='countdown'&&name!=='countdownLast')music?.duck(.85);for(const note of patterns[name]||patterns.click)tone(...note)}};
   if(ctx.state==='running')emit();else resume().then(emit);
  }
  function stopNotes(){
@@ -101,17 +95,17 @@
  function toggle(){
   enabled=!enabled;epoch++;try{localStorage.setItem('mafia-audio',enabled?'on':'off')}catch{}
   if(enabled){start();play('click')}
-  else{clearInterval(musicTimer);musicTimer=null;if(ctx&&master){master.gain.value=0;stopNotes();ctx.suspend().catch(()=>{})}}
+  else{music?.stop();if(ctx&&master){master.gain.value=0;stopNotes();ctx.suspend().catch(()=>{})}}
   return enabled;
  }
  document.addEventListener('pointerdown',()=>{if(enabled)start()},{passive:true});
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){epoch++;stopNotes();if(ctx)ctx.suspend().catch(()=>{})}
+  if(document.hidden){epoch++;music?.stop();stopNotes();if(ctx)ctx.suspend().catch(()=>{})}
   else if(enabled&&ctx)start();
  });
  window.MafiaSound={get enabled(){return enabled},toggle,play,phase(phase,announce=true){
-  const next=phase==='night'||phase==='nightResult'?'night':phase==='judgment'?'judgment':phase==='vote'?'vote':phase==='ended'?'ended':'day';
-  if(next!==mode){mode=next;step=0}
+  mode=phase;
+  if(enabled&&ctx?.state==='running'&&!document.hidden)music?.select(mode);
   if(!announce)return;
   const cue={day:'dawn',vote:'vote',judgment:'judgment',night:'night',nightResult:'nightEnd'}[phase];if(cue)play(cue);
  }};
