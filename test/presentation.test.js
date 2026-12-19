@@ -84,3 +84,14 @@ test('private vote-blocked state gives a clear action prompt for discussion and 
   assert.match(prompt.text,/협박당함.*투표할 수 없습니다/);
  }
 });
+
+test('result popups omit redundant visibility labels while retaining essential content and timing',()=>{
+ const fs=require('node:fs'),html=fs.readFileSync(require.resolve('../public/index.html'),'utf8'),app=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
+ for(const id of ['newspaperDialog','investigationDialog','effectDialog','threatDialog']){
+  const dialog=html.match(new RegExp('<dialog id="'+id+'"[\\s\\S]*?</dialog>'))?.[0];
+  assert(dialog);assert(!/본인에게만 공개|모든 플레이어에게 공개/.test(dialog));
+ }
+ assert(!/· 비공개 (결과|알림)|해커의 신원은 공개되지 않습니다/.test(app));
+ assert(html.includes('협박당했습니다!')&&html.includes('투표권 박탈'));
+ assert(app.includes('투표에 참여할 수 없습니다.'));
+});

@@ -148,7 +148,7 @@ function showInvestigation(){
  const police=n.kind==='police',mafia=police&&n.faction==='mafia';
  $('investigationCard').className='investigation-card '+(police?(mafia?'investigation-mafia':'investigation-citizen'):'investigation-medium');
  $('investigationEmblem').textContent=police?'◇':'◉';
- $('investigationDay').textContent=`${n.day}일 차 밤 · 비공개 결과`;
+ $('investigationDay').textContent=`${n.day}일 차 밤`;
  $('investigationHeading').textContent=police?'조사 성공!':'영매 성공!';
  $('investigationTargetLabel').textContent=police?'조사한 플레이어':'확인한 사망자';
  $('investigationTarget').textContent=n.targetName;
@@ -184,7 +184,7 @@ function showMorning(){
 }
 function effectContent(n){
  switch(n.kind){
- case 'hacked':return {title:'해킹당했습니다!',outcome:'50% → 30%',message:`${n.affectedNight}일 차 밤의 능력 성공률이 30%로 낮아집니다. 해커의 신원은 공개되지 않습니다.`,tone:'danger'};
+ case 'hacked':return {title:'해킹당했습니다!',outcome:'50% → 30%',message:`${n.affectedNight}일 차 밤의 능력 성공률이 30%로 낮아집니다.`,tone:'danger'};
  case 'hackRole':return {title:'해킹 정보 획득!',target:n.targetName,outcome:roles[n.targetRole]?.name||'알 수 없음',message:'접선 후 해킹에 성공하여 대상의 직업을 확인했습니다.',tone:'info'};
  case 'death':return {title:'당신은 사망했습니다',outcome:'사망',message:n.cause==='judgment'?'심판 결과 사망하셨습니다. 사망자 채팅을 이용할 수 있습니다.':(n.abilityCancelled?'밤 사이 사망하여 선택한 능력이 무효 처리되었습니다. 사망자 채팅을 이용할 수 있습니다.':'밤 사이 사망하셨습니다. 사망자 채팅을 이용할 수 있습니다.'),tone:'danger'};
  default:return null;
@@ -195,7 +195,7 @@ function showEffect(){
  const n=(s.me.effectNotices||[]).find(n=>!extraNoticeSeen.has(seenKey('effect',n.id))&&effectContent(n));
  if(!n)return;const c=effectContent(n);activeEffectKey=seenKey('effect',n.id);
  $('effectCard').className='effect-card effect-'+c.tone;
- $('effectDay').textContent=n.kind==='hacked'?`${n.affectedNight}일 차 아침 · 비공개 결과`:n.kind==='death'&&n.cause==='judgment'?`${n.day}일 차 · 심판`:`${n.day}일 차 밤 · 비공개 결과`;
+ $('effectDay').textContent=n.kind==='hacked'?`${n.affectedNight}일 차 아침`:n.kind==='death'&&n.cause==='judgment'?`${n.day}일 차 · 심판`:`${n.day}일 차 밤`;
  $('effectHeading').textContent=c.title;
  $('effectTarget').hidden=!c.target;$('effectTarget').textContent=c.target||'';
  $('effectOutcome').textContent=c.outcome;$('effectMessage').textContent=c.message;
@@ -327,7 +327,7 @@ function showThreat(){
  if(!n)return;
  if(s.phase==='ended'||s.day>n.affectedDay||(s.day===n.affectedDay&&!['day','vote'].includes(s.phase))){markExtra(seenKey('threat',n.id));return;}
  activeThreatKey=seenKey('threat',n.id);
- $('threatDay').textContent=n.day+'일 차 밤 · 비공개 알림';
+ $('threatDay').textContent=n.day+'일 차 밤';
  $('threatMessage').textContent=n.affectedDay+'일 차 투표에 참여할 수 없습니다. 토론과 밤 능력은 이용 가능합니다.';
  d.showModal();window.MafiaSound?.play('abilityThug');
 }
