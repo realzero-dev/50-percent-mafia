@@ -2,9 +2,9 @@
 const {randomInt,randomBytes}=require('node:crypto');
 const ROLES={
  mafia:{name:'마피아',team:'마피아',desc:'밤에 50% 확률로 한 명을 공격합니다.'},
- hacker:{name:'해커',team:'마피아 보조',desc:'50% 확률로 해킹. 대상의 다음 밤 성공률을 30%로 낮춥니다. 마피아를 해킹하면 접선합니다. 접선 후 성공한 해킹은 대상 직업도 확인합니다.'},
+ hacker:{name:'해커',team:'마피아 보조',desc:'50% 확률로 해킹. 대상의 다음 밤 성공률을 30%로 낮춥니다. 마피아를 해킹하면 접선합니다. 접선 전에는 경찰 조사에서 시민으로 표시됩니다. 접선 후 성공한 해킹은 대상 직업도 확인합니다.'},
  zombie:{name:'좀비',team:'시민 → 마피아',desc:'마피아에게 쓰러지면 부활해 마피아 팀으로 전향합니다. 다음 밤부터 50% 확률로 공격합니다.'},
- police:{name:'경찰',team:'시민',desc:'50% 확률로 대상의 진영을 조사합니다.'},
+ police:{name:'경찰',team:'시민',desc:'50% 확률로 대상의 진영을 조사합니다. 미접선 해커와 잠복 좀비는 시민으로 판정됩니다.'},
  doctor:{name:'의사',team:'시민',desc:'50% 확률로 지정한 대상의 밤 공격을 막습니다. 자신도 선택할 수 있습니다.'},
  reporter:{name:'기자',team:'시민',desc:'매일 밤 한 번 50% 확률로 취재에 도전합니다. 성공 후 대상을 선택하면 다음 날 직업을 공개하며, 취재 완료 시 게임당 1회 능력이 소모됩니다. 실패하면 다음 날 밤 다시 도전할 수 있습니다.'},
  mad:{name:'미치광이 의사',team:'시민',desc:'50% 발동 시 대상이 공격받았다면 살리고, 공격받지 않았다면 죽입니다. 자신도 선택할 수 있습니다.'},
@@ -43,6 +43,7 @@ function replayDay(r){
  return day;
 }
 function mafiaSide(p){return p.role==='mafia'||p.role==='hacker'||(p.role==='zombie'&&p.turned)}
+function policeSeesMafia(p){return mafiaSide(p)&&(p.role!=='hacker'||p.contacted)}
 function countedMafia(p){return p.role==='mafia'||(p.role==='hacker'&&p.contacted)||(p.role==='zombie'&&p.turned)}
 function newPlayer(name){return {id:id(),token:token(),name,role:null,ready:false,alive:true,inbox:[],contacted:false,contactNotices:[],investigationResults:[],effectNotices:[],turned:false,hackedNight:0,used:false,rollResult:null,bot:false,lastSeen:Date.now()}}
 function newRoom(code,name,now=Date.now(),roll=chance=>randomInt(100)<chance){let p=newPlayer(name);return {code,host:p.id,players:[p],phase:'lobby',day:0,deadline:0,settings:{day:90,vote:30,night:45,judgment:20},roles:null,log:['대기실이 열렸습니다.'],replay:[],chat:[],actions:new Map(),nightRolls:new Map(),votes:new Map(),timeAdjustments:new Map(),judgment:null,voteReport:null,pendingNewspaper:null,newspaper:null,pendingMorning:null,morningReport:null,resultId:null,winner:null,practice:null,roll,updated:now}}
@@ -167,7 +168,8 @@ function resolveNight(r,now=Date.now()){
    else recordEffect(r,guard.p,'gate',data);
  }
  // Information, hacking, contact, and resurrection are retained even if the actor dies. Reporting requires survival.
- for(const a of applied){const {p,t}=a,row=replayRows.get(p.id);if(p.role==='hacker'){
+ // Resolve contacts before investigations: a successful same-night contact is visible regardless of seat order.
+ for(const a of [...applied.filter(a=>a.p.role==='hacker'),...applied.filter(a=>a.p.role!=='hacker')]){const {p,t}=a,row=replayRows.get(p.id);if(p.role==='hacker'){
    if(t.role==='mafia'){
      if(!p.contacted){
        p.contacted=true;row.outcome='마피아와 접선 성공';
@@ -177,7 +179,7 @@ function resolveNight(r,now=Date.now()){
      }else{row.outcome='이미 접선한 마피아';note(p,`${t.name}님과 이미 접선했습니다.`);}
    }
    else{hacks.push({id:t.id,affectedNight:r.day+1});row.outcome=`${r.day+1}일 차 밤 성공률 30%`+(p.contacted?' · 직업 확인: '+ROLES[t.role].name:'');if(p.contacted){recordEffect(r,p,'hackRole',{targetName:t.name,targetRole:t.role});note(p,`해킹 정보: ${t.name}님의 직업은 ${ROLES[t.role].name}입니다.`)}}
- }else if(p.role==='police'){const faction=mafiaSide(t)?'mafia':'citizen';row.outcome='진영 조사: '+(faction==='mafia'?'마피아':'시민');recordInvestigation(r,p,t,{faction});note(p,`${t.name}님의 진영은 ${faction==='mafia'?'마피아':'시민'}입니다.`)}
+ }else if(p.role==='police'){const faction=policeSeesMafia(t)?'mafia':'citizen';row.outcome='진영 조사: '+(faction==='mafia'?'마피아':'시민');recordInvestigation(r,p,t,{faction});note(p,`${t.name}님의 진영은 ${faction==='mafia'?'마피아':'시민'}입니다.`)}
  else if(p.role==='reporter'){row.outcome='취재 성공 · 공개 직업: '+ROLES[t.role].name;p.used=true;r.pendingNewspaper={id:id(),targetName:t.name,targetRole:t.role};note(p,'취재 성공! 다음 날 신문을 통해 직업을 공개합니다.')}
  else if(p.role==='medium'){row.outcome='사망자 직업 확인: '+ROLES[t.role].name;recordInvestigation(r,p,t,{targetRole:t.role});note(p,`${t.name}님의 직업은 ${ROLES[t.role].name}입니다.`)}
  else if(p.role==='cleric'){if(!t.alive){t.alive=true;row.outcome='대상 부활 성공';}else row.outcome='대상 이미 생존';}}
