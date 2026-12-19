@@ -300,3 +300,35 @@ test('gatekeeper sacrifice remains effective and cancelled delayed actions do no
  assert.equal(r.pendingNewspaper,null);
  assert.deepEqual(gate.effectNotices.at(-1).effects,['공격']);
 });
+
+test('every living player can extend or shorten daytime once, and all views see the same deadline',()=>{
+ const r=fixture(['mafia','police','doctor','mayor','medium']);r.phase='day';r.deadline=90000;
+ const [m,p,d,dead,last]=r.players;dead.alive=false;
+ const original=r.deadline;
+ assert(g.state(r,p,1000).me.timeAdjustment.canExtend);
+ g.adjustTime(r,p,'extend',1000);assert.equal(r.deadline,original+10000);
+ assert(g.state(r,p,2000).me.timeAdjustment.used);
+ assert(!g.state(r,p,2000).me.timeAdjustment.canShorten);
+ assert.throws(()=>g.adjustTime(r,p,'shorten',2000),/이미/);
+ assert.throws(()=>g.adjustTime(r,dead,'extend',2000),/조정할 수 없습니다/);
+ assert.throws(()=>g.adjustTime(r,d,100000,2000),/올바른/);
+ g.adjustTime(r,d,'shorten',2000);
+ assert.equal(r.deadline,original);
+ for(const q of r.players)assert.equal(g.state(r,q,2000).deadline,original);
+ assert(r.log.some(x=>x.includes(p.name+'님이 토론 시간을 10초 연장')));
+ assert(r.log.some(x=>x.includes(d.name+'님이 토론 시간을 10초 단축')));
+ g.tick(r,r.deadline-1);assert.equal(r.phase,'day');g.tick(r,r.deadline);assert.equal(r.phase,'vote');
+ assert.throws(()=>g.adjustTime(r,last,'extend',r.deadline-1000),/조정할 수 없습니다/);
+ g.resolveVote(r,r.deadline);assert.equal(r.phase,'night');g.resolveNight(r,r.deadline);g.tick(r,r.deadline);
+ assert.equal(r.phase,'day');assert(g.state(r,p,r.deadline-1000).me.timeAdjustment.canExtend);
+});
+test('time reduction never creates a deadline less than five seconds away; expired phases cannot be adjusted',()=>{
+ const r=fixture(['mafia','police','doctor','mayor']);r.phase='day';r.deadline=17000;
+ const [m,p,d]=r.players;
+ g.adjustTime(r,p,'shorten',10000);assert.equal(r.deadline,15000);
+ assert(!g.state(r,d,10000).me.timeAdjustment.canShorten);
+ assert.throws(()=>g.adjustTime(r,d,'shorten',10000),/남은 시간/);
+ assert(!g.state(r,d,10000).me.timeAdjustment.used);
+ assert.throws(()=>g.adjustTime(r,m,'extend',15000),/조정할 수 없습니다/);
+ g.adjustTime(r,d,'extend',14000);assert.equal(r.deadline,25000);
+});

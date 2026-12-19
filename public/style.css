@@ -463,3 +463,11 @@ dialog button:disabled{color:#c3c9bd;background:#324138;border-color:#798971;opa
   #gameResultPlayers .game-result-row{font-size:10px}
 }
 /* A very short landscape screen may need to scroll long text, not the footer. */
+
+/* v0.5.5: time controls stay beside the central countdown, including landscape phones. */
+#game .timer-row{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+#game .timer-row .time-adjust{min-width:48px;min-height:34px;padding:4px 7px;font-size:12px;font-weight:800;border-radius:7px;color:#f9e1b3;border:1px solid #a68e62;background:#314438;line-height:1.15}
+#game .timer-row #timeShorten{color:#ffd0c3;background:#453632;border-color:#a76b5e}
+#game .timer-row .time-adjust:disabled{opacity:.42}
+@media(orientation:landscape) and (max-height:620px){#game .timer-row{gap:4px}#game .timer-row .time-adjust{min-width:34px;min-height:27px;padding:3px 4px;font-size:10px}#game .timer-row .clock{font-size:18px}}
+@media(max-width:560px) and (orientation:landscape){#game .timer-row{gap:3px}#game .timer-row .time-adjust{min-width:31px;padding:3px;font-size:10px}#game .timer-row .clock{font-size:16px}}
