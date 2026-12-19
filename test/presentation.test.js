@@ -77,3 +77,10 @@ test('replay action presentation labels actual successes, failures, redirects an
  const html=require('node:fs').readFileSync(require.resolve('../public/index.html'),'utf8');
  assert.match(html,/id="gameResultReplay"/);assert.match(html,/id="replayDialog"/);assert.match(html,/id="replayDay"/);
 });
+
+test('private vote-blocked state gives a clear action prompt for discussion and voting',()=>{
+ for(const phase of ['day','vote']){
+  const prompt=actionPrompt({phase,me:{alive:true,voteBlocked:true,targets:[]},players:[]},null);
+  assert.match(prompt.text,/협박당함.*투표할 수 없습니다/);
+ }
+});

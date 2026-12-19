@@ -45,6 +45,7 @@
    if(j?.stage==='reroll')return {text:'재판정 중 · 동전 결과를 기다리세요',tone:'neutral'};
    return {text:'심판대에서 운명이 결정됩니다',tone:'neutral'};
   }
+  if(m.voteBlocked&&['day','vote'].includes(s.phase))return {text:'협박당함 · 오늘 투표할 수 없습니다',tone:'failed'};
   if(s.phase==='day')return {text:'토론 종료 후 자동으로 투표합니다',tone:'neutral'};
   if(s.phase==='night'&&m.nightRoll?.success===false)return {text:'판정 실패 · 다음 날을 기다리세요',tone:'failed'};
   if(m.submitted)return {text:s.phase==='vote'?'투표 완료 · 다른 플레이어 대기 중':'밤 행동 완료 · 아침을 기다리세요',tone:'done'};

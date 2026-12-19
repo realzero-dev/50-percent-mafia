@@ -170,6 +170,7 @@ function abilityEffect(m,cue,x,y,z,t,cam){
   case 'paper':{const p=local(0,.17);m.box(...p,.84,.90,.05,'#e8dfbd',cam,.70);for(let j=0;j<4;j++)line([-.30,.31+j*.16,.06],[j===3?.12:.31,.31+j*.16,.06],.018,'#6c674f');break}
   case 'shield':{const shape=[[-.50,1.06],[.50,1.06],[.42,.54],[0,.13],[-.42,.54]];m.face(shape.map(p=>local(...p)),'#786b4a',.55);shape.forEach((p,j)=>line(p,shape[(j+1)%shape.length],.06));line([0,.37],[0,.88],.045,'#fff1c8');break}
   case 'light':line([0,.10],[0,1.37],.075,'#fff0b0');line([-.46,.75],[.46,.75],.065);for(let j=0;j<3;j++)m.ring(x,base+j*.33+t*.18,z,.34+j*.15,.035,color,24,.85);break;
+  case 'warning':{const shape=[[0,1.30],[-.66,.14],[.66,.14]];shape.forEach((p,j)=>line(p,shape[(j+1)%shape.length],.07));line([0,.47],[0,.94],.105);m.ball(...local(0,.30),.065,.065,.065,color,.95,7,4);break}
   case 'coin':m.ring(x,base+.58,z,.64,.09,color,32,.9);break;
  }
 }

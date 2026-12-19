@@ -492,3 +492,48 @@ test('replay shows secret zombie turn, hacker contact, cleric revival, and no pr
  assert.equal(n.revivals[0].id,r.players[5].id);assert(!n.deaths.length);
  assert(!Object.hasOwn(g.state(r,r.players[4]),'replay'));
 });
+
+test('thug intimidates privately at selection and removes only the next day ballot even when killed',()=>{
+ const r=fixture(['mafia','thug','police','doctor','mayor','medium']);
+ const [m,h,v,d,y,s]=r.players;
+ assert.equal(g.ROLES.thug.team,'시민');
+ assert.throws(()=>g.submitNight(r,h,v.id),/먼저 능력 판정/);
+ g.rollNight(r,h);assert(!g.state(r,h).me.targets.includes(h.id));assert.throws(()=>g.submitNight(r,h,h.id),/선택할 수 없는/);
+ g.submitNight(r,h,v.id);assert.equal(r.phase,'night');
+ const notice=g.state(r,v).me.effectNotices.at(-1);
+ assert.equal(notice.kind,'intimidated');assert.equal(notice.affectedDay,2);
+ assert(!('actorId' in notice)&&!('actorName' in notice));
+ assert.equal(g.state(r,v).me.voteBlocked,false);assert(g.state(r,v).me.canRoll);
+ for(const q of [m,h,d,y,s]){const view=g.state(r,q);assert(!view.me.effectNotices.some(n=>n.kind==='intimidated'));assert(!view.me.voteBlocked);assert(view.players.every(p=>!('voteBlockedDay' in p)));assert(!view.log.some(x=>x.includes('협박')));}
+ assert.throws(()=>g.submitNight(r,h,d.id),/이미/);
+ g.rollNight(r,m);g.submitNight(r,m,h.id);g.submitNight(r,v,null);g.submitNight(r,d,null);
+ assert.equal(r.phase,'nightResult');assert(!h.alive);
+ assert.equal(r.replay[0].night.actions.find(a=>a.actor.role==='thug').outcome,'2일 차 투표권 박탈');
+ g.tick(r,r.deadline);assert.equal(r.phase,'day');assert(g.state(r,v).me.voteBlocked);assert(g.state(r,v).me.timeAdjustment.canExtend);
+ g.chat(r,v,'토론 가능');g.beginVote(r,2000);
+ assert.deepEqual(g.state(r,v).progress,{done:0,total:4});assert(!g.state(r,v).me.canVote);assert.deepEqual(g.state(r,v).me.targets,[]);
+ assert.throws(()=>g.vote(r,v,m.id),/협박/);assert.throws(()=>g.vote(r,v,null),/협박/);
+ assert(g.state(r,m).me.targets.includes(v.id),'victim can still be voted for');
+ for(const q of [m,d,y,s])g.vote(r,q,null,2000);
+ assert.equal(r.phase,'voteResult');assert.equal(r.voteReport.abstentions,4);assert.equal(r.voteReport.unsubmitted,0);
+ g.tick(r,r.deadline);assert.equal(r.phase,'night');assert(g.state(r,v).me.canRoll);g.resolveNight(r);g.tick(r,r.deadline);
+ assert.equal(r.day,3);assert(!g.state(r,v).me.voteBlocked);g.beginVote(r,3000);assert(g.state(r,v).me.canVote);
+});
+test('thug failure, skip, timeout and invalid target never apply intimidation; hacking lowers roll to 30%',()=>{
+ for(const kind of ['failure','skip','timeout']){
+  const r=fixture(['mafia','thug','doctor','police'],[false]);const [,h,v]=r.players;h.hackedNight=1;
+  if(kind==='failure'){g.rollNight(r,h);assert.equal(g.state(r,h).me.nightRoll.chance,30);assert.throws(()=>g.submitNight(r,h,v.id));}
+  if(kind==='skip')g.submitNight(r,h,null);
+  g.resolveNight(r);g.tick(r,r.deadline);assert.equal(v.voteBlockedDay,0);assert.equal(v.effectNotices.length,0);assert(!g.state(r,v).me.voteBlocked);
+ }
+});
+test('instant intimidation is not redirected by the gate; the next ballot removes a blocked voter from unsubmitted and tally',()=>{
+ for(const gateFirst of [true,false]){
+  const r=fixture(['mafia','thug','gate','doctor','police']);const [m,h,gk,v,p]=r.players;
+  for(const actor of gateFirst?[gk,h]:[h,gk]){g.rollNight(r,actor);g.submitNight(r,actor,v.id);}
+  g.resolveNight(r);assert.equal(v.voteBlockedDay,2);assert.equal(gk.voteBlockedDay,0);assert.equal(v.effectNotices.length,1);assert.equal(gk.effectNotices.length,0);
+  g.tick(r,r.deadline);g.beginVote(r,1000);g.vote(r,m,null);g.vote(r,p,v.id);
+  r.votes.set(v.id,m.id);g.resolveVote(r,1001);assert.equal(r.voteReport.unsubmitted,2);assert.equal(r.voteReport.abstentions,1);assert.deepEqual(r.voteReport.counts.map(x=>x.id),[v.id]);
+  r.phase='ended';g.reset(r);assert(r.players.every(q=>q.voteBlockedDay===0&&q.effectNotices.length===0));
+ }
+});

@@ -777,3 +777,10 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
 #game .sidebar .target.selected.mafia-ally-name {color:#ff777d;font-weight:800}
 #game .world-label.selected.mafia-ally-name,
 #game .world-label.home.selected.mafia-ally-name {color:#871724}
+
+#threatMessage{font-size:14px;line-height:1.5;margin:12px 0}
+@media(orientation:landscape) and (max-height:520px){
+ #threatDialog[open]{width:min(440px,calc(100vw - 20px));max-height:calc(100dvh - 16px)}
+ #threatDialog h2{font-size:clamp(18px,5.4vh,26px);margin:5px 0}
+ #threatMessage{font-size:13px;margin:7px 0;line-height:1.4}
+}

@@ -1,10 +1,10 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fx=require('../public/effects'),g=require('../game');
-test('all eleven roles have distinct presentation shapes and authorized sound cues',()=>{
+test('all twelve roles have distinct presentation shapes and authorized sound cues',()=>{
  assert.deepEqual(Object.keys(fx.roles).sort(),Object.keys(g.ROLES).sort());
- assert.equal(new Set(Object.values(fx.roles).map(r=>r.shape)).size,11);
- assert.equal(new Set(Object.values(fx.roles).map(r=>r.sound)).size,11);
+ assert.equal(new Set(Object.values(fx.roles).map(r=>r.shape)).size,12);
+ assert.equal(new Set(Object.values(fx.roles).map(r=>r.sound)).size,12);
  const sound=require('node:fs').readFileSync(require.resolve('../public/sound.js'),'utf8');
  for(const role of Object.values(fx.roles))assert(sound.includes(role.sound+':'));
 });

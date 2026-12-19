@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const g=require('../game'),practice=require('../practice');
-test('all 11 roles can be selected; exactly one human and no duplicate roles',()=>{
+test('all 12 roles can be selected; exactly one human and no duplicate roles',()=>{
  for(const role of g.ORDER){for(const count of [4,11]){const r=practice.create('BOT001','human',count,role,1000);assert.equal(r.players.length,count);assert.equal(r.players[0].role,role);assert.equal(r.players.filter(p=>p.bot).length,count-1);assert.equal(new Set(r.players.map(p=>p.role)).size,count);assert.equal(r.players.filter(p=>p.role==='mafia').length,1);assert.equal(r.phase,'day');const v=g.state(r,r.players[0],1000);assert.equal(v.practice.role,role);assert(v.players.filter(p=>p.bot).every(p=>p.online&&p.role===undefined&&p.token===undefined));assert.throws(()=>g.join(r,'outsider'),/연습 방/);}}
 });
 test('practice validation and restart maintain selected role and new game state',()=>{assert.throws(()=>practice.create('BOT001','human',3,null));assert.throws(()=>practice.create('BOT001','human',12,null));assert.throws(()=>practice.create('BOT001','human',4,'invalid'));const r=practice.create('BOT001','AI 1',6,'hacker',1000);assert.equal(new Set(r.players.map(p=>p.name)).size,6);r.players[0].alive=false;r.players[0].contacted=true;r.players[0].used=true;r.day=3;practice.restart(r,20000);assert(r.players[0].alive);assert(!r.players[0].contacted&&!r.players[0].used);assert.equal(r.players[0].role,'hacker');assert.equal(r.day,1);assert.equal(r.phase,'day');});

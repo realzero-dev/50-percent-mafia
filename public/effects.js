@@ -13,6 +13,7 @@
   gate:{title:'보호 대상 지정',icon:'⬟',color:'#ffd293',sound:'abilityGate',shape:'shield'},
   reporter:{title:'취재 대상 지정',icon:'▤',color:'#f1e0b1',sound:'abilityReporter',shape:'paper'},
   cleric:{title:'부활 기도',icon:'✧',color:'#fff1ab',sound:'abilityCleric',shape:'light'},
+  thug:{title:'협박 대상 지정',icon:'!',color:'#efad72',sound:'abilityThug',shape:'warning'},
   zombie:{title:'좀비 공격 대상 지정',icon:'☾',color:'#a9dd70',sound:'abilityZombie',shape:'claw'}
  });
  function abilityCue(s,action,data){
