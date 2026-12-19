@@ -213,30 +213,39 @@ test('judgment death gets a private death notice only when the verdict is finali
  g.tick(r,r.deadline);assert.equal(r.players[2].effectNotices[0].kind,'death');assert.equal(r.players[2].effectNotices[0].cause,'judgment');
 });
 
-test('night casualties cannot report or resurrect; cancellation is private at dawn',()=>{
- for(const [role,targetIndex] of [['reporter',0],['cleric',5]]){
-  const r=fixture(['mafia',role,'doctor','mayor','mad','zombie']);
-  if(role==='cleric')r.players[5].alive=false;
-  const [mafia,actor]=r.players,t=r.players[targetIndex];
-  act(r,0,1);act(r,1,targetIndex);g.resolveNight(r);
-  assert(!actor.alive,role);assert.equal(r.phase,'nightResult');
-  assert.deepEqual(actor.investigationResults,[],role);
-  assert.equal(r.pendingNewspaper,null,role);
-  assert.equal(t.hackedNight,0,role);
-  assert.equal(actor.contactNotices.length,0,role);
-  assert.equal(mafia.contactNotices.length,0,role);
-  if(role==='reporter')assert(!actor.used);
-  if(role==='cleric')assert(!t.alive);
-  assert.equal(g.state(r,actor).me.alive,true);
-  assert(!actor.inbox.some(x=>x.includes('무효 처리')));
-  assert(!actor.effectNotices.some(n=>n.kind==='death'));
-  g.tick(r,r.deadline);
-  assert.equal(r.newspaper,null,role);
-  assert.equal(g.state(r,actor).me.alive,false);
-  assert.equal(actor.effectNotices.at(-1).abilityCancelled,true);
-  assert(actor.inbox.some(x=>x.includes('무효 처리')));
-  for(const q of r.players.filter(q=>q!==actor))assert(!JSON.stringify(g.state(r,q)).includes('abilityCancelled'));
+test('dead reporter cannot publish a newspaper; cancellation is private at dawn',()=>{
+ const r=fixture(['mafia','reporter','doctor','mayor','mad','zombie']);
+ const [mafia,reporter]=r.players;
+ act(r,0,1);act(r,1,0);g.resolveNight(r);
+ assert(!reporter.alive);assert.equal(r.phase,'nightResult');
+ assert.equal(r.pendingNewspaper,null);assert(!reporter.used);
+ assert.equal(g.state(r,reporter).me.alive,true);
+ assert(!reporter.inbox.some(x=>x.includes('무효 처리')));
+ assert(!reporter.effectNotices.some(n=>n.kind==='death'));
+ g.tick(r,r.deadline);
+ assert.equal(r.newspaper,null);assert.equal(g.state(r,reporter).me.alive,false);
+ assert.equal(reporter.effectNotices.at(-1).abilityCancelled,true);
+ assert(reporter.inbox.some(x=>x.includes('무효 처리')));
+ for(const q of r.players.filter(q=>q!==reporter))assert(!JSON.stringify(g.state(r,q)).includes('abilityCancelled'));
+});
+test('cleric resurrection is retained even if the cleric dies that night; both changes are revealed at dawn',()=>{
+ const r=fixture(['mafia','cleric','doctor','police','mayor','medium']);
+ const [m,c,d,p,,dead]=r.players;dead.alive=false;
+ act(r,0,1);act(r,1,5);g.resolveNight(r);
+ assert.equal(r.phase,'nightResult');assert(!c.alive);assert(dead.alive);assert(c.used);
+ for(const q of r.players){
+  const v=g.state(r,q);
+  assert(v.players.find(x=>x.id===c.id).alive);
+  assert(!v.players.find(x=>x.id===dead.id).alive);
+  assert.equal(v.morningReport,null);
  }
+ g.tick(r,r.deadline);
+ assert.equal(r.phase,'day');
+ assert.deepEqual(r.morningReport.deaths,[{id:c.id,name:c.name}]);
+ assert.deepEqual(r.morningReport.revivals,[{id:dead.id,name:dead.name}]);
+ assert(!g.state(r,c).me.alive);assert(g.state(r,dead).me.alive);
+ assert(!c.effectNotices.at(-1).abilityCancelled);
+ assert(!c.inbox.some(x=>x.includes('무효 처리')));
 });
 test('night information and hacking remain available before dawn even if the actor dies',()=>{
  for(const [role,target] of [['police',0],['medium',5],['hacker',3],['hacker',0]]){
