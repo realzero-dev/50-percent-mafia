@@ -1,0 +1,58 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {phaseInfo,mayorNotice,actionPrompt,createCountdown}=require('../public/presentation');
+const g=require('../game');
+test('every phase has a distinct useful announcement and no public role identity',()=>{
+ const themes=['day','vote','judgment','night','nightResult'].map(phase=>phaseInfo({phase,day:2}).theme);
+ assert.deepEqual(themes,['dawn','vote','judgment','night','night']);
+ assert.equal(phaseInfo({phase:'lobby'}),null);assert.equal(phaseInfo({phase:'ended'}),null);
+});
+test('mayor announcement appears for both attempts and actual rerolls only, with public information',()=>{
+ const r=g.newRoom('A','private mayor',1000,()=>true);
+ const mayor=r.players[0],target=g.join(r,'public target'),other=g.join(r,'other'),fourth=g.join(r,'fourth');
+ mayor.role='mayor';target.role='doctor';other.role='mafia';fourth.role='police';
+ r.phase='vote';r.day=1;
+ r.votes.set(mayor.id,target.id);r.votes.set(other.id,target.id);
+ // Advance the real public state machine, using a deterministic roll.
+ g.tick(Object.assign(r,{deadline:1000}),1000);
+ assert.equal(r.judgment.stage,'initial');assert.equal(mayorNotice(g.state(r,other).judgment),null);
+ g.tick(r,r.deadline);assert.equal(r.judgment.stage,'decision');
+ g.mayor(r,mayor,true,r.deadline-5000);
+ const attempt=g.state(r,other).judgment;
+ assert.equal(attempt.stage,'mayor');assert.equal(attempt.death,null);
+ const notice=mayorNotice(attempt);assert.equal(notice.theme,'attempt');
+ assert(!JSON.stringify(notice).includes(mayor.name));
+ assert(!Object.hasOwn(attempt,'abilitySuccess'));
+ g.tick(r,r.deadline);
+ const second=g.state(r,fourth).judgment;assert.equal(second.stage,'reroll');
+ assert.equal(mayorNotice(second).theme,'reroll');assert.equal(second.death,null);
+ g.tick(r,r.deadline);assert.equal(mayorNotice(g.state(r,other).judgment),null);
+});
+test('failed mayor ability does not announce a reroll',()=>{
+ const r=g.newRoom('B','m',1000,()=>false);const mayor=r.players[0],target=g.join(r,'target'),other=g.join(r,'other'),fourth=g.join(r,'fourth');
+ mayor.role='mayor';target.role='doctor';other.role='mafia';fourth.role='police';
+ r.phase='vote';r.day=1;r.votes.set(mayor.id,target.id);
+ r.deadline=1000;g.tick(r,1000);g.tick(r,r.deadline);g.mayor(r,mayor,true,r.deadline-5000);
+ assert.equal(mayorNotice(g.state(r,other).judgment).theme,'attempt');
+ g.tick(r,r.deadline);assert.equal(r.judgment.stage,'final');assert.equal(mayorNotice(g.state(r,other).judgment),null);
+});
+test('countdown is phase-specific, plays each second once, and resets for changed public deadlines',()=>{
+ const timer=createCountdown(),s={code:'A',day:1,phase:'day',deadline:1000};
+ assert.equal(timer.cue(s,6),null);assert.equal(timer.cue(s,5),'countdown');assert.equal(timer.cue(s,5),null);
+ assert.equal(timer.cue(s,1),'countdownLast');assert.equal(timer.cue(s,0),null);
+ assert.equal(timer.cue({...s,deadline:2000},5),'countdown');
+ assert.equal(timer.cue({...s,phase:'nightResult'},4),null);
+ assert.equal(timer.cue({...s,phase:'judgment',judgment:{id:'x',stage:'reroll'}},3),null);
+ assert.equal(timer.cue({...s,phase:'judgment',judgment:{id:'x',stage:'decision'}},3),'countdown');
+ timer.reset();assert.equal(timer.cue(s,5),'countdown');
+});
+test('action prompt distinguishes a roll, selection, submission, failure, and death using viewer state',()=>{
+ const s={phase:'night',me:{alive:true,canRoll:true,targets:[]},players:[{id:'t',name:'target'}]};
+ assert.equal(actionPrompt(s).tone,'action');
+ s.me.canRoll=false;s.me.canNight=true;s.me.targets=['t'];
+ assert.match(actionPrompt(s,'t').text,/target 선택됨/);
+ s.me.canNight=false;s.me.submitted=true;
+ assert.equal(actionPrompt(s).tone,'done');
+ s.me.nightRoll={success:false};assert.equal(actionPrompt(s).tone,'failed');
+ s.me.alive=false;assert.match(actionPrompt(s).text,/사망자 대화/);
+});

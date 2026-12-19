@@ -600,3 +600,49 @@ body:has(#game[data-chat-keyboard="true"]:not([hidden])) main{height:var(--chat-
 #game[data-chat-keyboard="true"][data-mobile-tab="chat"] .sidebar{inset:2px;width:auto}
 #game[data-chat-keyboard="true"] #quickChatToggle,
 #game[data-chat-keyboard="true"] .quick-chat{display:none!important}
+
+/* v0.5.8: phase atmosphere and compact public mayor notices; no input-blocking overlay. */
+#game .room-header{transition:background-color .6s,border-color .6s}
+#game[data-phase="day"] .room-header{background:linear-gradient(180deg,#314238,#1d3027);border-color:#d4b47993}
+#game[data-phase="vote"] .room-header{background:linear-gradient(180deg,#3d3b2d,#292e23);border-color:#dfb977}
+#game[data-phase="judgment"] .room-header{background:linear-gradient(180deg,#49382c,#292921);border-color:#e6bb78}
+#game[data-phase="night"] .room-header,#game[data-phase="nightResult"] .room-header{background:linear-gradient(180deg,#1e2e43,#141f2f);border-color:#728eac}
+#game[data-phase="night"] .timer-track i,#game[data-phase="nightResult"] .timer-track i{background:#adc5e8}
+#game .clock.critical{color:#ffb1a1;text-shadow:0 0 9px #c9584d80}
+#game .timer-track.critical i{background:#f18e78!important}
+#game .world-vignette{transition:box-shadow 1.1s;box-shadow:inset 0 0 72px 12px #151f1926}
+#game[data-phase="night"] .world-vignette,#game[data-phase="nightResult"] .world-vignette{box-shadow:inset 0 0 100px 24px #07132965}
+#game[data-phase="judgment"] .world-vignette{box-shadow:inset 0 0 100px 30px #1d130c7a}
+#game .world-hint[data-tone="action"]{color:#ffedbe;border:1px solid #d2b77d;background:#293b2bf2;font-weight:700}
+#game .world-hint[data-tone="done"]{color:#d3f1ce;border:1px solid #8fae8577}
+#game .world-hint[data-tone="failed"]{color:#f8d2c4;border:1px solid #bd897a9c}
+#game #quickAction[data-attention="true"]{box-shadow:0 0 12px #f5bf6945}
+#game .phase-announcement{top:24%;gap:4px;max-width:calc(100% - 20px);border-radius:12px;padding:12px 28px;border:1px solid #c7ae7799;background:linear-gradient(145deg,#384332f7,#182b22f7);box-shadow:0 6px 28px #0007;text-align:center;white-space:normal}
+#game .phase-announcement:not([hidden]){animation:phase-enter 1.8s both}
+#game .phase-announcement strong{line-height:1.2}
+#game .phase-announcement small{font-size:13px;line-height:1.35;color:#e9e1cd;font-weight:600}
+#game .phase-announcement[data-theme="night"]{color:#dce9ff;border-color:#92afdf;background:linear-gradient(150deg,#293c56f7,#12233cf7)}
+#game .phase-announcement[data-theme="judgment"],#game .phase-announcement[data-theme="vote"]{background:linear-gradient(150deg,#4b3c2af7,#241d17f7);border-color:#e1b875;color:#ffe3a7}
+#game .mayor-announcement{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:14;display:flex;align-items:center;gap:12px;padding:11px 18px;max-width:calc(100% - 20px);width:max-content;pointer-events:none;border:1px solid #dbc083;background:linear-gradient(145deg,#433d28fa,#1b2922fa);color:#ffdfa3;border-radius:10px;box-shadow:0 8px 22px #0009}
+#game .mayor-announcement:not([hidden]){animation:mayor-enter .25s ease-out both}
+#game .mayor-announcement>span{display:grid;place-content:center;flex-shrink:0;width:42px;height:42px;border-radius:50%;font-size:24px;background:#1f2b22;border:1px solid #d5ba78}
+#game .mayor-announcement strong,#game .mayor-announcement small{display:block;line-height:1.3}
+#game .mayor-announcement strong{font-size:18px;font-weight:900}
+#game .mayor-announcement small{font-size:12px;color:#f3ead4;margin-top:3px;overflow-wrap:anywhere}
+#game .mayor-announcement[data-theme="reroll"]{background:linear-gradient(145deg,#4c5435fa,#20352afa);border-color:#f2d18d}
+@keyframes mayor-enter{from{transform:translate(-50%,-8px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+@media(orientation:landscape) and (max-height:620px){
+ #game .phase-announcement{top:24%;padding:7px 18px;gap:2px;border-radius:9px}
+ #game .phase-announcement span{font-size:20px}
+ #game .phase-announcement strong{font-size:20px}
+ #game .phase-announcement small{font-size:11px}
+ #game .mayor-announcement{top:4px;padding:6px 10px;gap:7px;max-width:calc(100% - 18px);border-radius:8px}
+ #game .mayor-announcement>span{width:31px;height:31px;font-size:18px}
+ #game .mayor-announcement strong{font-size:14px}
+ #game .mayor-announcement small{font-size:11px;margin-top:1px}
+ #game .world-hint{max-width:min(190px,34vw)}
+}
+@media(prefers-reduced-motion:reduce){
+ #game .phase-announcement:not([hidden]),#game .mayor-announcement:not([hidden]){animation:none;opacity:1}
+ #game .room-header,#game .world-vignette{transition:none}
+}
