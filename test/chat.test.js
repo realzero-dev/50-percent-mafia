@@ -1,0 +1,51 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {createTracker}=require('../public/chat.js');
+const g=require('../game');
+const message=(id,channel='public',senderId='other')=>({id,channel,senderId,text:id,name:'A',day:1});
+const view=(chat,channel='public',channels=['public'],options={})=>({code:'ROOM',phase:'day',day:1,chat,me:{id:'me',chatChannel:channel,chatChannels:channels},...options});
+test('unread chat counts message IDs once, ignores own messages, and clears only the read channel',()=>{
+ const t=createTracker(),a=message('a'),b=message('b'),own=message('own','public','me'),m=message('m','mafia');
+ t.ingest(view([a]));assert.equal(t.count(),0);
+ t.ingest(view([a,b,own], 'public',['public','mafia']));assert.equal(t.count(),1);
+ t.ingest(view([a,b,own,m],'mafia',['public','mafia'],{phase:'night'}));
+ assert.equal(t.selected,'mafia');assert.equal(t.count(),2);
+ assert.equal(t.count('public'),1);assert.equal(t.count('mafia'),1);
+ t.read('mafia');assert.equal(t.count(),1);
+ t.ingest(view([a,b,own,m],'mafia',['public','mafia'],{phase:'night'}));assert.equal(t.count(),1);
+ t.select('public');assert.equal(t.selected,'public');t.read('public');assert.equal(t.count(),0);
+ t.select('dead');assert.equal(t.selected,'public');
+});
+test('chat selection follows phase and never retains unread data or messages from a revoked channel',()=>{
+ const t=createTracker(),a=message('a','mafia'),b=message('b','mafia');
+ t.ingest(view([a],'mafia',['public','mafia'],{phase:'night'}));
+ t.ingest(view([a,b],'mafia',['public','mafia'],{phase:'night'}));assert.equal(t.count(),1);
+ t.ingest(view([a,b],'dead',['public','dead']));assert.equal(t.selected,'dead');assert.equal(t.messages.length,0);assert.equal(t.count(),0);
+ t.ingest(view([message('d','dead')],'dead',['public','dead']));assert.equal(t.count('dead'),1);
+ t.ingest(view([message('p')],'public',['public']));assert.equal(t.selected,'public');assert.equal(t.count('dead'),0);
+ t.ingest(view([message('new')],'public',['public'],{code:'NEW'}));assert.equal(t.count(),0);
+});
+test('starting a new game drops lobby unread counters and history state',()=>{
+ const t=createTracker();
+ t.ingest(view([], 'public',['public'],{phase:'lobby',day:0}));
+ t.ingest(view([message('lobby')], 'public',['public'],{phase:'lobby',day:0}));assert.equal(t.count(),1);
+ assert(t.ingest(view([], 'public',['public'],{phase:'day',day:1})).fresh);assert.equal(t.count(),0);
+});
+test('server controls chat channels and rejects stale or forged destinations without leaking secrets',()=>{
+ const r=g.newRoom('A','m');const h=g.join(r,'h'),p=g.join(r,'p'),d=g.join(r,'d');const m=r.players[0];
+ m.role='mafia';h.role='hacker';p.role='police';d.role='doctor';r.phase='day';r.day=1;
+ g.chat(r,m,'public text','public');
+ assert.equal(g.state(r,h).me.chatChannel,'public');
+ assert.equal(g.state(r,h).chat[0].senderId,m.id);assert.equal(g.state(r,h).chat[0].day,1);
+ r.phase='night';assert.equal(g.state(r,m).me.chatChannel,'mafia');assert.equal(g.state(r,h).me.chatChannel,null);
+ assert.throws(()=>g.chat(r,m,'stale draft','public'),/채널이 변경/);assert.throws(()=>g.chat(r,h,'forged','mafia'),/대화할 수 없습니다/);
+ g.chat(r,m,'secret night text','mafia');assert.equal(g.state(r,p).chat.length,1);
+ assert(!g.state(r,h).me.chatChannels.includes('mafia'));
+ h.contacted=true;assert.equal(g.state(r,h).me.chatChannel,'mafia');assert.equal(g.state(r,h).chat.length,2);
+ m.alive=false;assert.equal(g.state(r,m).me.chatChannel,'dead');assert(!g.state(r,m).chat.some(x=>x.channel==='mafia'));
+ g.chat(r,m,'ghost text','dead');assert(!g.state(r,h).chat.some(x=>x.channel==='dead'));
+ r.phase='day';assert.throws(()=>g.chat(r,h,'stale secret draft','mafia'),/채널이 변경/);
+ assert(!r.chat.some(x=>x.text==='stale secret draft'));assert.equal(g.state(r,h).me.chatChannel,'public');
+ d.alive=false;assert(g.state(r,d).chat.some(x=>x.channel==='dead'));
+ d.alive=true;assert(!g.state(r,d).chat.some(x=>x.channel==='dead'));
+});
