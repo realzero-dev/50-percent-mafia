@@ -32,6 +32,22 @@ test('every night action cue restores the original role-specific message and no 
  assert(!app.includes('자신 공격 · 치료받지 못하면 사망'));
  assert(!app.includes('자신을 공격합니다. 치료 효과가 없으면 사망합니다.'));
 });
+test('mafia name highlighting uses private linked allies only, including same-night conversions',()=>{
+ const r=g.newRoom('private','m',1000,()=>true),m=r.players[0],h=g.join(r,'h'),z=g.join(r,'z'),p=g.join(r,'p'),d=g.join(r,'d'),y=g.join(r,'y');
+ [m,h,z,p,d,y].forEach((q,i)=>q.role=['mafia','hacker','zombie','police','doctor','mayor'][i]);r.phase='night';r.day=1;r.deadline=100000;
+ assert.deepEqual(fx.knownMafiaIds(g.state(r,m)),[m.id]);
+ for(const q of [h,z,p,d,y])assert.deepEqual(fx.knownMafiaIds(g.state(r,q)),[]);
+ g.rollNight(r,m);g.submitNight(r,m,z.id);g.rollNight(r,h);g.submitNight(r,h,m.id);g.resolveNight(r);
+ for(const q of [m,h,z]){
+  assert.deepEqual(new Set(fx.knownMafiaIds(g.state(r,q))),new Set([m.id,h.id,z.id]));
+  for(const citizen of [p,d,y])assert(!fx.isKnownMafia(g.state(r,q),citizen.id));
+ }
+ for(const citizen of [p,d,y]){
+  const v=g.state(r,citizen);assert.deepEqual(v.me.allies,[]);assert.deepEqual(fx.knownMafiaIds(v),[]);
+  assert(v.players.every(q=>q.role===undefined&&q.team===undefined));
+ }
+ assert.deepEqual(fx.knownMafiaIds({...g.state(r,h),phase:'lobby'}),[]);
+});
 test('life transition never reveals pending night deaths, secret zombie conversion, or reset',()=>{
  const old={code:'A',phase:'night',day:1,players:[{id:'a',name:'A',alive:true},{id:'b',name:'B',alive:false},{id:'z',name:'Z',alive:true}]};
  const next={...old,phase:'day',day:2,players:old.players.map(p=>p.id==='z'?{...p,turned:true,role:'zombie'}:{...p,alive:!p.alive})};

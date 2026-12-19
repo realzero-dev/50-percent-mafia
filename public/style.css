@@ -762,3 +762,18 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
 #contactDialog[data-cinematic="zombie"] .contact-emblem{animation:zombie-rise .9s ease-out both}
 @keyframes healing-in{from{box-shadow:0 0 0 #a3f0b100;opacity:.2}55%{box-shadow:0 0 22px #a3f0b14f;opacity:1}to{box-shadow:0 0 0 #a3f0b100;opacity:1}}
 @keyframes zombie-rise{from{transform:translateY(10px) scale(.65);filter:grayscale(1);opacity:0}45%{transform:translateY(-3px) scale(1.08);filter:grayscale(.15);opacity:1}to{transform:none;filter:none;opacity:1}}
+
+/* Viewer-private connected Mafia names. These selectors never use public faction labels. */
+#game .mafia-ally-name,
+#game .world-label.mafia-ally-name,
+#game .world-label.home.mafia-ally-name,
+#game .world-label.home.me.mafia-ally-name,
+#game .world-label.home.selectable.mafia-ally-name,
+#game .world-label.dead.mafia-ally-name,
+#game .sidebar .chat-sender.mafia-ally-name,
+#game .chat-mine .chat-sender.mafia-ally-name,
+#game .chat-preview-line strong.mafia-ally-name,
+#game .sidebar .target.mafia-ally-name,
+#game .sidebar .target.selected.mafia-ally-name {color:#ff777d;font-weight:800}
+#game .world-label.selected.mafia-ally-name,
+#game .world-label.home.selected.mafia-ally-name {color:#871724}

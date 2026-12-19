@@ -36,6 +36,8 @@
   const game=$('game'),main=game.closest('main'),history=$('chat'),msg=$('msg'),form=$('chatForm'),sendButton=$('chatSend'),preview=$('chatPreview'),expandButton=$('chatExpand'),quickToggle=$('quickChatToggle');
   const tracker=createTracker(),drafts=new Map();
   let state=null,opened=false,sending=false,historyKey='',tabsKey='',quickKey='',previewKey='',draftChannel=null,baseline=window.innerHeight,composing=false;
+  const mafiaNames=()=>root.MafiaEffects.knownMafiaIds(state);
+  const nameClass=id=>root.MafiaEffects.isKnownMafia(state,id)?' mafia-ally-name':'';
   const node=(tag,name,text)=>{const e=document.createElement(tag);if(name)e.className=name;if(text!==undefined)e.textContent=text;return e};
   const atBottom=()=>history.scrollHeight-history.scrollTop-history.clientHeight<36;
   const countText=n=>n>99?'99+':String(n);
@@ -104,13 +106,13 @@
   }
   function messageRow(m){
    const mine=m.senderId===state.me.id,row=node('div','chat-message'+(mine?' chat-mine':''));
-   const meta=node('div','chat-message-meta'),name=node('button','chat-sender',m.name+(mine?' (나)':''));
+   const meta=node('div','chat-message-meta'),name=node('button','chat-sender'+nameClass(m.senderId),m.name+(mine?' (나)':''));
    name.type='button';name.disabled=!canWrite();name.title=m.name+' 닉네임 입력';name.onclick=()=>mention(m.name);
    meta.append(name,node('time','chat-message-time',formatTime(m.sentAt)));
    row.append(meta,node('p','chat-bubble',m.text));return row;
   }
   function renderHistory(force){
-   const msgs=tracker.messages.filter(m=>m.channel===tracker.selected),key=tracker.selected+':'+tracker.writable+':'+msgs.map(m=>m.id).join(',');
+   const msgs=tracker.messages.filter(m=>m.channel===tracker.selected),key=tracker.selected+':'+tracker.writable+':'+mafiaNames().join(',')+':'+msgs.map(m=>m.id).join(',');
    if(key!==historyKey){
     const near=atBottom(),old=history.scrollTop,items=[];let day;
     for(const m of msgs){
@@ -128,11 +130,11 @@
    const c=tracker.writable,items=c?tracker.messages.filter(m=>m.channel===c&&(m.day===undefined||m.day===state?.day)).slice(-2):[];
    preview.hidden=opened||!items.length;
    if(preview.hidden)return;
-   const key=c+':'+items.map(m=>m.id).join(',');
+   const key=c+':'+mafiaNames().join(',')+':'+items.map(m=>m.id).join(',');
    if(key===previewKey)return;previewKey=key;
    $('chatPreviewChannel').textContent=labels[c]+' 대화';
    preview.dataset.channel=c;
-   $('chatPreviewLines').replaceChildren(...items.map(m=>{const line=node('span','chat-preview-line');line.append(node('strong','',m.name+' '),node('span','',m.text));return line;}));
+   $('chatPreviewLines').replaceChildren(...items.map(m=>{const line=node('span','chat-preview-line');line.append(node('strong',nameClass(m.senderId).trim(),m.name+' '),node('span','',m.text));return line;}));
   }
   function renderBadges(){
    const unread=tracker.count(),badge=$('chatUnread'),jump=$('chatLatest');

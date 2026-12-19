@@ -21,6 +21,16 @@
   if(!role||!target||s.me.role==='mayor'||s.me.role==='zombie'&&!s.me.turned)return null;
   return {...role,role:s.me.role,targetId:target.id,targetName:target.name,code:s.code,day:s.day};
  }
+ // Only the server's viewer-private ally list identifies other known Mafia teammates.
+ // Never infer an ally from public names, vote records, investigative results, or role candidates.
+ function knownMafiaIds(s){
+  const m=s?.me;
+  if(!m||s.phase==='lobby')return [];
+  const linked=m.role==='mafia'||(m.role==='hacker'&&m.contacted)||(m.role==='zombie'&&m.turned);
+  if(!linked)return [];
+  return [m.id,...(m.allies||[]).map(a=>a.id)].filter(Boolean);
+ }
+ function isKnownMafia(s,id){return !!id&&knownMafiaIds(s).includes(id)}
  function lifeChanges(old,s){
   if(!old||!s||old.code!==s.code||old.phase==='lobby'||old.phase==='ended'||s.phase==='lobby'||(s.phase==='nightResult'&&old.phase!=='judgment')||s.day<old.day)return [];
   const prior=new Map(old.players.map(p=>[p.id,p.alive]));
@@ -32,6 +42,6 @@
   const t=clamp(alive?1-progress:progress);
   return {body:1-ease((t-.32)/.28),tilt:ease(t/.38)*Math.PI*.48,grave:ease((t-.52)/.40)};
  }
- const api={roles,abilityCue,lifeChanges,lifePose};
+ const api={roles,abilityCue,lifeChanges,lifePose,knownMafiaIds,isKnownMafia};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.MafiaEffects=api;
 })(typeof window!=='undefined'?window:null);

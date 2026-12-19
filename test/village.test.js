@@ -75,6 +75,13 @@ test('scene renders finite 3D geometry and anchors the night labels on houses th
  let buttons=children.filter(n=>n.className.startsWith('world-label'));
  assert.equal(buttons.length,11);assert(buttons.every(n=>n.dataset.location==='home'));
  assert.equal(buttons.filter(n=>n.className.includes('selectable')).length,1);
+ // Refresh a linked Mafia viewer and then a citizen: the same DOM labels must recolor without leaking.
+ const connected=(phase,role,contacted,allies)=>view(phase,p,2,{me:{id:'p0',role,contacted,targets:['p1'],allies}});
+ scene.update(connected('night','hacker',true,[{id:'p1'}]));
+ assert.deepEqual(buttons.filter(n=>n.className.includes('mafia-ally-name')).map(n=>n.textContent),['P0 (나)','P1']);
+ scene.update(connected('night','hacker',false,[]));
+ assert(!buttons.some(n=>n.className.includes('mafia-ally-name')));
+ scene.update(connected('night','police',false,[]));assert(!buttons.some(n=>n.className.includes('mafia-ally-name')));
  now=5;frame(now*1000);scene.update(s('nightResult',2));now=6;frame(now*1000);
  scene.update(s('day',3));now=7;frame(now*1000);
  assert(buttons.every(n=>n.dataset.location==='plaza'));assert(uploaded>=5);
