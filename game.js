@@ -60,7 +60,7 @@ function publishMorning(r){
  const m=r.pendingMorning;if(!m)return;
  r.pendingMorning=null;
  r.morningReport={id:m.id,nightDay:m.nightDay,day:m.nightDay+1,deaths:m.deaths,revivals:m.revivals};
- for(const t of m.deaths){log(r,`${t.name}님이 밤에 사망했습니다.`);const p=get(r,t.id);if(p)recordEffect(r,p,'death',{cause:'night'});}
+ for(const t of m.deaths){log(r,`${t.name}님이 밤에 사망했습니다.`);const p=get(r,t.id);if(p){const abilityCancelled=m.cancelled?.includes(p.id);if(abilityCancelled)note(p,'밤 사이 사망하여 선택한 능력이 무효 처리되었습니다.');recordEffect(r,p,'death',{cause:'night',...(abilityCancelled?{abilityCancelled:true}:{})});}}
  if(!m.deaths.length)log(r,'이번 밤 사망자는 없습니다.');
  for(const t of m.revivals){log(r,`${t.name}님이 부활했습니다.`);const p=get(r,t.id);if(p)note(p,'성직자의 능력으로 부활했습니다.');}
 }
@@ -95,7 +95,7 @@ function resolveNight(r,now=Date.now()){
   if(result&&p.role==='cleric')p.used=true;
   if(result&&!result.success)continue;
   if(!t||!result?.success){note(p,'이번 밤 능력을 사용하지 않았습니다.');continue}
-  note(p,`${t.name}님을 대상으로 능력을 사용했습니다.`);successes.push({p,t});
+  note(p,`${t.name}님을 능력 대상으로 선택했습니다.`);successes.push({p,t});
  }
  const guard=successes.find(a=>a.p.role==='gate');
  // Only redirected effects aimed at the original protected player. No recursive redirection.
@@ -112,17 +112,20 @@ function resolveNight(r,now=Date.now()){
    if(p.role==='zombie'&&!p.turned&&attacks.some(a=>a.p.role==='mafia'&&a.t.id===p.id)&&!saves.has(p.id)&&!madKills.has(p.id)){p.turned=true;p.alive=true;const m=attacks.find(a=>a.p.role==='mafia'&&a.t.id===p.id).p;recordContact(r,p,m,'zombie');note(p,'좀비로 부활했습니다. 다음 밤부터 마피아 팀으로 공격할 수 있습니다.');note(m,`${p.name}님이 좀비로 전향했습니다.`);falling.delete(p.id)}
    else {p.alive=false;}
  }
+ // Combat and protective reactions establish survival before delayed abilities are applied.
+ const combatRoles=new Set(['mafia','zombie','doctor','mad']);
+ const cancelled=effective.filter(a=>!a.p.alive&&!combatRoles.has(a.p.role)).map(a=>a.p.id);
+ const applied=effective.filter(a=>a.p.alive||combatRoles.has(a.p.role));
  // The ability that was actually applied determines the private feedback. No attacker names/roles are sent.
  for(const a of effective.filter(a=>a.p.role==='doctor'))recordEffect(r,a.p,'doctor',{saved:hit.has(a.t.id)&&a.t.alive});
  for(const a of effective.filter(a=>a.p.role==='mad'))recordEffect(r,a.p,'mad',{outcome:hit.has(a.t.id)?'saved':'killed'});
  if(guard){
-   const intercepted=effective.filter(a=>a.original.id===guard.t.id&&a.t.id===guard.p.id&&!(a.p.role==='hacker'&&!a.p.alive&&attacks.some(x=>x.p.role==='mafia'&&x.t.id===a.p.id)));
+   const intercepted=applied.filter(a=>a.original.id===guard.t.id&&a.t.id===guard.p.id);
    const labels=intercepted.map(a=>['mafia','zombie'].includes(a.p.role)?'공격':a.p.role==='doctor'?'치료':a.p.role==='mad'?(hit.has(a.t.id)?'치료':'치명적 효과'):a.p.role==='hacker'?'해킹':['police','medium','reporter'].includes(a.p.role)?'정보 확인':a.p.role==='cleric'?'부활':'밤 효과');
    recordEffect(r,guard.p,'gate',{targetName:guard.t.name,effects:[...new Set(labels)]});
  }
- // Successful effects are simultaneous; a hacker killed by Mafia cannot complete a contact/hack.
- for(const a of effective){const {p,t}=a;if(p.role==='hacker'){
-   if(!p.alive&&attacks.some(x=>x.p.role==='mafia'&&x.t.id===p.id)){note(p,'마피아의 공격으로 해킹이 무효화되었습니다.');continue}
+ // Dead actors cannot complete information, contact, hacking, reporting, or resurrection.
+ for(const a of applied){const {p,t}=a;if(p.role==='hacker'){
    if(t.role==='mafia'){
      if(!p.contacted){
        p.contacted=true;
@@ -136,7 +139,7 @@ function resolveNight(r,now=Date.now()){
  else if(p.role==='reporter'){p.used=true;r.pendingNewspaper={id:id(),targetName:t.name,targetRole:t.role};note(p,'취재 성공! 다음 날 신문을 통해 직업을 공개합니다.')}
  else if(p.role==='medium'){recordInvestigation(r,p,t,{targetRole:t.role});note(p,`${t.name}님의 직업은 ${ROLES[t.role].name}입니다.`)}
  else if(p.role==='cleric'){if(!t.alive){t.alive=true;}}}
- r.pendingMorning={id:id(),nightDay:r.day,before,deaths:r.players.filter(p=>before[p.id]&&!p.alive).map(p=>({id:p.id,name:p.name})),revivals:r.players.filter(p=>!before[p.id]&&p.alive).map(p=>({id:p.id,name:p.name}))};
+ r.pendingMorning={id:id(),nightDay:r.day,before,cancelled,deaths:r.players.filter(p=>before[p.id]&&!p.alive).map(p=>({id:p.id,name:p.name})),revivals:r.players.filter(p=>!before[p.id]&&p.alive).map(p=>({id:p.id,name:p.name}))};
  // Earlier hack expires after its affected night; a new hack remains queued for next night.
  for(const p of r.players)if(p.hackedNight&&p.hackedNight<=r.day)p.hackedNight=0;
  r.actions.clear();r.phase='nightResult';r.deadline=now+6000;

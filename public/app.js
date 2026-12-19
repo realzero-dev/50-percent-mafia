@@ -165,7 +165,7 @@ function effectContent(n){
  switch(n.kind){
  case 'hacked':return {title:'해킹당했습니다!',outcome:'50% → 30%',message:`${n.affectedNight}일 차 밤의 능력 성공률이 30%로 낮아집니다. 해커의 신원은 공개되지 않습니다.`,tone:'danger'};
  case 'hackRole':return {title:'해킹 정보 획득!',target:n.targetName,outcome:roles[n.targetRole]?.name||'알 수 없음',message:'접선 후 해킹에 성공하여 대상의 직업을 확인했습니다.',tone:'info'};
- case 'death':return {title:'당신은 사망했습니다',outcome:'사망',message:n.cause==='judgment'?'심판 결과 사망하셨습니다. 사망자 채팅을 이용할 수 있습니다.':'밤 사이 사망하셨습니다. 사망자 채팅을 이용할 수 있습니다.',tone:'danger'};
+ case 'death':return {title:'당신은 사망했습니다',outcome:'사망',message:n.cause==='judgment'?'심판 결과 사망하셨습니다. 사망자 채팅을 이용할 수 있습니다.':(n.abilityCancelled?'밤 사이 사망하여 선택한 능력이 무효 처리되었습니다. 사망자 채팅을 이용할 수 있습니다.':'밤 사이 사망하셨습니다. 사망자 채팅을 이용할 수 있습니다.'),tone:'danger'};
  case 'doctor':return {title:'치료 결과',outcome:n.saved?'치료 성공':'막은 공격 없음',message:n.saved?'치료 효과가 공격을 막았습니다.':'치료 능력은 발동했지만 이번 밤 막은 공격은 없었습니다.',tone:n.saved?'good':'info'};
  case 'mad':return {title:'미치광이 의사 · 결과',outcome:n.outcome==='saved'?'치료 성공':'살해 성공',message:n.outcome==='saved'?'공격받은 대상을 살렸습니다.':'공격받지 않은 대상에게 치명적인 효과가 발생했습니다.',tone:n.outcome==='saved'?'good':'danger'};
  case 'gate':return {title:'문지기 · 보호 결과',target:n.targetName,outcome:n.effects.length?n.effects.join(' · '):'대신 받은 효과 없음',message:n.effects.length?'지정한 플레이어에게 향한 효과를 대신 받았습니다.':'지정한 플레이어에게 대신 받을 밤 효과가 없었습니다.',tone:'info'};

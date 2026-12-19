@@ -214,3 +214,58 @@ test('judgment death gets a private death notice only when the verdict is finali
  g.tick(r,r.deadline);assert.equal(r.judgment.stage,'final');assert.equal(r.players[2].effectNotices.length,0);
  g.tick(r,r.deadline);assert.equal(r.players[2].effectNotices[0].kind,'death');assert.equal(r.players[2].effectNotices[0].cause,'judgment');
 });
+
+test('night casualties cannot report, investigate, hack, contact or resurrect; cancellation is private at dawn',()=>{
+ for(const [role,targetIndex] of [['reporter',0],['police',0],['medium',5],['hacker',3],['hacker',0],['cleric',5]]){
+  const r=fixture(['mafia',role,'doctor','mayor','mad','zombie']);
+  if(['medium','cleric'].includes(role))r.players[5].alive=false;
+  const [mafia,actor]=r.players,t=r.players[targetIndex];
+  if(role==='hacker'&&targetIndex!==0)actor.contacted=true;
+  act(r,0,1);act(r,1,targetIndex);g.resolveNight(r);
+  assert(!actor.alive,role);assert.equal(r.phase,'nightResult');
+  assert.deepEqual(actor.investigationResults,[],role);
+  assert.equal(r.pendingNewspaper,null,role);
+  assert.equal(t.hackedNight,0,role);
+  assert.equal(actor.contactNotices.length,0,role);
+  assert.equal(mafia.contactNotices.length,0,role);
+  if(role==='reporter')assert(!actor.used);
+  if(role==='cleric'||role==='medium')assert(!t.alive);
+  assert.equal(g.state(r,actor).me.alive,true);
+  assert(!actor.inbox.some(x=>x.includes('무효 처리')));
+  assert(!actor.effectNotices.some(n=>n.kind==='death'));
+  g.tick(r,r.deadline);
+  assert.equal(r.newspaper,null,role);
+  assert.equal(g.state(r,actor).me.alive,false);
+  assert.equal(actor.effectNotices.at(-1).abilityCancelled,true);
+  assert(actor.inbox.some(x=>x.includes('무효 처리')));
+  for(const q of r.players.filter(q=>q!==actor))assert(!JSON.stringify(g.state(r,q)).includes('abilityCancelled'));
+ }
+});
+test('mad doctor casualty also loses contact and hacking even without a Mafia attack',()=>{
+ for(const target of [0,3]){
+  const r=fixture(['mafia','hacker','mad','police','doctor','mayor']);
+  act(r,1,target);act(r,2,1);g.resolveNight(r);
+  assert(!r.players[1].alive);assert(!r.players[1].contacted);assert.equal(r.players[target].hackedNight,0);
+  g.tick(r,r.deadline);assert.equal(r.players[1].effectNotices.at(-1).abilityCancelled,true);
+ }
+});
+test('doctor-protected night actor retains the selected delayed ability',()=>{
+ for(const [role,target] of [['reporter',0],['police',0],['hacker',0],['cleric',5],['medium',5]]){
+  const r=fixture(['mafia',role,'doctor','mayor','mad','zombie']);
+  if(target===5)r.players[5].alive=false;
+  act(r,0,1);act(r,1,target);act(r,2,1);g.resolveNight(r);
+  const p=r.players[1];assert(p.alive,role);
+  if(role==='reporter')assert(r.pendingNewspaper);
+  if(role==='police'||role==='medium')assert.equal(p.investigationResults.length,1);
+  if(role==='hacker')assert(p.contacted);
+  if(role==='cleric')assert(r.players[5].alive);
+ }
+});
+test('gatekeeper sacrifice remains effective and cancelled delayed actions do not appear as intercepted',()=>{
+ const r=fixture(['mafia','gate','police','mad','reporter','mayor']);
+ act(r,0,2);act(r,1,2);act(r,3,4);act(r,4,2);g.resolveNight(r);
+ const [,gate,police,,reporter]=r.players;
+ assert(!gate.alive&&police.alive&&!reporter.alive);
+ assert.equal(r.pendingNewspaper,null);
+ assert.deepEqual(gate.effectNotices.at(-1).effects,['공격']);
+});
