@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);let roles={},session=null,s=null,selection=null,phaseKey='',settingsKey='',busy=false,polling=false,toastTimer,serverOffset=0,lastInbox=0,roleSeen=false,rollSeen=null,actionEpoch=0,world=null,judgmentKey='',rollTimer=null,rollCloseTimer=null,rollAnimating=false,contactSeen=new Set(),activeContact=null,newspaperSeen=null,activeNewspaperKey=null,investigationSeen=new Set(),activeInvestigationKey=null,extraNoticeSeen=new Set(),activeMorningKey=null,activeEffectKey=null,activeResultKey=null;
-let voteDialogKey=null,phaseTimer=null,mayorAnnouncementTimer=null,clockKey='',clockSpan=1,actionsKey='',initializing=false,initialized=false,retryTimer=null,retryCount=0;const logCache=new WeakMap(),presentation=window.MafiaPresentation,countdown=presentation.createCountdown();let chatUI=null;
+let voteAnnouncementKey=null,voteAnnouncementTimer=null,phaseTimer=null,mayorAnnouncementTimer=null,clockKey='',clockSpan=1,actionsKey='',initializing=false,initialized=false,retryTimer=null,retryCount=0;const logCache=new WeakMap(),presentation=window.MafiaPresentation,countdown=presentation.createCountdown();let chatUI=null;
 try{const saved=sessionStorage.getItem('mafia-contact-seen');if(saved){if(saved.startsWith('[')){for(const key of JSON.parse(saved))contactSeen.add(key)}else contactSeen.add(saved)}}catch{}
 try{newspaperSeen=sessionStorage.getItem('mafia-newspaper-seen')}catch{}
 try{for(const key of JSON.parse(sessionStorage.getItem('mafia-investigation-seen')||'[]'))investigationSeen.add(key)}catch{}
@@ -26,7 +26,7 @@ function saveSettings(){const chosen=[...$('roleChoices').querySelectorAll(':che
 function renderActions(){const sig=JSON.stringify([s.phase,s.me.id,s.me.role,s.me.alive,s.me.canRoll,s.me.canNight,s.me.canVote,s.me.canJudge,s.me.submitted,s.me.chance,s.me.nightRoll,s.me.targets,s.judgment,s.host,s.winner,s.me.team,selection,s.players.map(p=>[p.id,p.name,p.alive])]);if(actionsKey===sig)return;actionsKey=sig;const box=$('actionArea');box.replaceChildren();const b=(label,fn,cls='')=>{let e=el('button',label,cls);e.type='button';e.onclick=fn;return e};const hint=t=>box.append(el('p',t,'hint'));$('actionTitle').textContent='행동';if(s.phase==='lobby'){hint(s.me.id===s.host?'직업과 시간을 설정하고 시작하세요.':'방장이 게임을 시작할 때까지 기다려 주세요.');return}
 if(s.phase==='ended'){const win=s.me.team===s.winner;box.append(el('div',win?'당신의 진영이 승리했습니다.':'당신의 진영이 패배했습니다.',`result ${win?'good':'danger'}`));box.append(b('게임 결과 다시 보기',()=>showGameResult(true),'ghost full'));if(s.host===s.me.id)box.append(b(s.practice?'같은 설정으로 다시 연습':'대기실로 돌아가기',()=>action('reset'),'primary'));if(s.practice)box.append(b('직업·인원 변경',async()=>{if(await action('leave')){closeSession();openPractice()}},'ghost full'));return}
 if(s.phase==='day'){hint(s.me.alive?'대화로 범인을 찾아보세요. 토론 시간이 끝나면 자동으로 투표가 시작됩니다. 시계 옆 시간 조정은 생존자마다 하루 한 번 가능합니다.':'사망자는 사망자 채팅을 이용할 수 있습니다.');if(s.practice&&s.host===s.me.id)box.append(b('연습: 바로 투표 시작',()=>action('beginVote'),'primary'));return}
-if(s.phase==='voteResult'){$('actionTitle').textContent='투표 결과';hint('투표 결과 발표 후 자동으로 다음 단계로 이동합니다.');box.append(b('득표 결과 보기',()=>showVoteResult(true),'primary full'));return}
+if(s.phase==='voteResult'){$('actionTitle').textContent='투표 결과';hint('투표 결과 발표 후 자동으로 다음 단계로 이동합니다.');return}
 if(s.phase==='judgment'){
  const j=s.judgment,p=s.players.find(t=>t.id===j.target);$('actionTitle').textContent='50% 심판';
  const result=el('div',undefined,'result'),pending=['initial','mayor','reroll'].includes(j.stage);
@@ -51,24 +51,18 @@ if(s.phase==='night'){
 if(s.me.submitted){hint('제출 완료! 다른 플레이어의 행동을 기다리는 중입니다.');return}
 const isNight=s.phase==='night';if(!(isNight?s.me.canNight:s.me.canVote)){hint(!s.me.alive?'사망한 상태입니다.':isNight?'이번 밤 사용할 수 있는 능력이 없거나 선택 가능한 대상이 없습니다.':'현재 투표할 수 없습니다.');return}
 $('actionTitle').textContent=isNight?'능력 대상 선택':'투표 대상 선택';hint(isNight?`판정 성공! 대상을 선택하고 확정하세요. 제출 후 변경할 수 없습니다.`:'최다 득표자는 50% 심판대에 오릅니다.');const targetGrid=el('div',undefined,'targets');for(const p of s.players.filter(p=>s.me.targets.includes(p.id))){const btn=b(p.name+(p.alive?'':' (사망)'),()=>{selectTarget(p.id)},'target'+(selection===p.id?' selected':''));targetGrid.append(btn)}box.append(targetGrid);const row=el('div',undefined,'action-buttons');const confirm=b(isNight?'능력 사용':'투표 확정',()=>action(isNight?'night':'vote',{target:selection}),'primary');confirm.disabled=!selection||!s.me.targets.includes(selection);if(selection&&s.me.targets.includes(selection))confirm.textContent=(isNight?'능력 사용: ':'투표: ')+s.players.find(p=>p.id===selection)?.name;row.append(confirm,b(isNight?'능력 건너뛰기':'기권',()=>action(isNight?'night':'vote',{target:null})));box.append(row)}
-function showVoteResult(force=false){
- const d=$('voteResultDialog'),r=s?.phase==='voteResult'?s.voteReport:null;
- if(!r){if(d.open)d.close();return;}
- if(!force&&voteDialogKey===r.id)return;
- voteDialogKey=r.id;
- $('voteResultDay').textContent=r.day+'일 차 · 투표 종료';
- $('voteResultHeading').textContent=r.kind==='winner'?'최다 득표자':r.kind==='tie'?'최다 득표 동률':'유효 투표 없음';
- $('voteResultTop').textContent=r.top.length?r.top.map(t=>t.name).join(' · ')+' ('+r.top[0].n+'표)':'득표자 없음';
- $('voteResultNext').textContent=r.kind==='winner'?'잠시 후 50% 심판을 진행합니다.':'심판 없이 밤으로 이동합니다.';
- $('voteResultCounts').replaceChildren(...r.counts.map(t=>{
-  const row=el('div',undefined,'vote-tally'+(r.top.some(x=>x.id===t.id)?' vote-top':''));
-  row.append(el('span',t.name),el('strong',t.n+'표'));return row;
- }));
- $('voteResultTotals').textContent='기권 '+r.abstentions+'명 · 미투표 '+r.unsubmitted+'명';
- if(!d.open){d.showModal();if(!force)window.MafiaSound?.play('notice');}
+function showVoteResult(){
+ const box=$('voteAnnouncement'),r=s?.phase==='voteResult'?s.voteReport:null;
+ if(!r){clearTimeout(voteAnnouncementTimer);box.hidden=true;voteAnnouncementKey=null;return;}
+ if(voteAnnouncementKey===r.id)return;
+ voteAnnouncementKey=r.id;
+ const message=presentation.voteNotice(r);
+ if(!message)return;
+ $('voteAnnouncementText').textContent=message;
+ box.hidden=false;clearTimeout(voteAnnouncementTimer);
+ voteAnnouncementTimer=setTimeout(()=>box.hidden=true,Math.max(0,s.deadline-s.serverTime));
+ window.MafiaSound?.play('notice');
 }
-$('voteResultOkay').onclick=()=>$('voteResultDialog').close();
-$('voteResultDialog').addEventListener('cancel',e=>{e.preventDefault();$('voteResultDialog').close()});
 function showJudgment(){
  const j=s?.phase==='judgment'?s.judgment:null,overlay=$('judgmentOverlay');
  if(!j){overlay.hidden=true;judgmentKey='';clearTimeout(mayorAnnouncementTimer);$('mayorAnnouncement').hidden=true;return}
@@ -167,12 +161,12 @@ function acknowledgeInvestigation(){
 }
 $('investigationOkay').onclick=acknowledgeInvestigation;
 $('investigationDialog').addEventListener('cancel',e=>{e.preventDefault();acknowledgeInvestigation();});
-function extraDialogOpen(){return ['voteResultDialog','morningDialog','effectDialog','gameResultDialog'].some(id=>$(id).open)}
+function extraDialogOpen(){return ['morningDialog','effectDialog','gameResultDialog'].some(id=>$(id).open)}
 function anyNoticeDialogOpen(){return extraDialogOpen()||['roleDialog','rollDialog','contactDialog','investigationDialog','newspaperDialog','help','practiceDialog'].some(id=>$(id).open)}
 function clearExtraDialogs(){
  for(const id of ['morningDialog','effectDialog','gameResultDialog'])if($(id).open)$(id).close();
  activeMorningKey=activeEffectKey=activeResultKey=null;
- if($('voteResultDialog').open)$('voteResultDialog').close();voteDialogKey=null;
+ clearTimeout(voteAnnouncementTimer);$('voteAnnouncement').hidden=true;voteAnnouncementKey=null;
 }
 function seenKey(type,id){return s.me.id+':'+type+':'+id}
 function markExtra(key){if(!key)return;extraNoticeSeen.add(key);try{sessionStorage.setItem('mafia-extra-notices-seen',JSON.stringify([...extraNoticeSeen].slice(-400)))}catch{}}
@@ -256,7 +250,7 @@ function syncQuick(){const b=$('quickAction'),h=$('quickHint');let label='광장
  if(s.phase==='lobby'){label=s.host===s.me.id?'방 설정 · 시작':me?.ready?'준비 취소':'준비 완료';hint=s.host===s.me.id?`${s.players.length}명 참가 · ${s.players.filter(p=>p.ready).length}명 준비`:'방장이 게임을 시작합니다';fn=s.host===s.me.id?()=>mobilePanel('action'):()=>action('ready',{ready:!me?.ready})}
  else if(s.phase==='ended'){label='결과 보기';hint=s.winner+' 팀 승리';fn=()=>showGameResult(true)}
  else if(!s.me.alive){label='사망자 채팅';hint='관전 중';fn=()=>mobilePanel('chat')}
- else if(s.phase==='voteResult'){label='투표 결과 보기';hint='결과 발표 중';fn=()=>showVoteResult(true)}
+ else if(s.phase==='voteResult'){label='투표 종료';hint='결과 발표 중';disabled=true}
  else if(s.phase==='day'){label=s.practice&&s.host===s.me.id?'연습 · 투표 시작':'대화하기';hint=s.me.timeAdjustment?.used?'시간 조정 완료':'시계 옆 ±10초 · 하루 한 번';fn=s.practice&&s.host===s.me.id?()=>mobilePanel('action'):()=>mobilePanel('chat')}
  else if(s.me.canJudge){label='재판정 결정';hint='이장 능력 사용 가능';fn=()=>mobilePanel('action')}
  else if(s.me.canRoll){label=`동전 던지기 (${s.me.chance}%)`;hint='성공해야 능력 사용 가능';fn=()=>action('rollNight')}

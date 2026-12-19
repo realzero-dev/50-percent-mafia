@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {phaseInfo,mayorNotice,actionPrompt,createCountdown}=require('../public/presentation');
+const {phaseInfo,mayorNotice,voteNotice,actionPrompt,createCountdown}=require('../public/presentation');
 const g=require('../game');
 test('every phase has a distinct useful announcement and no public role identity',()=>{
  const themes=['day','vote','judgment','night','nightResult'].map(phase=>phaseInfo({phase,day:2}).theme);
@@ -55,4 +55,14 @@ test('action prompt distinguishes a roll, selection, submission, failure, and de
  assert.equal(actionPrompt(s).tone,'done');
  s.me.nightRoll={success:false};assert.equal(actionPrompt(s).tone,'failed');
  s.me.alive=false;assert.match(actionPrompt(s).text,/사망자 대화/);
+});
+
+test('vote announcement describes only the next judgment outcome without ballot counts',()=>{
+ assert.equal(voteNotice({kind:'winner',top:[{name:'대상자',n:3}]}),'대상자님이 심판대에 오릅니다.');
+ assert.equal(voteNotice({kind:'tie',top:[{name:'A',n:2},{name:'B',n:2}]}),'투표 동률로 심판대에 아무도 오르지 않았습니다.');
+ assert.equal(voteNotice({kind:'none',top:[]}),'유효 투표가 없어 심판대에 아무도 오르지 않았습니다.');
+ assert.equal(voteNotice(null),null);
+ const html=require('node:fs').readFileSync(require.resolve('../public/index.html'),'utf8');
+ assert.match(html,/<div id="voteAnnouncement"[^>]*role="status"[^>]*hidden><strong id="voteAnnouncementText"><\/strong><\/div>/);
+ assert(!html.includes('voteResultDialog')&&!html.includes('voteResultOkay'));
 });

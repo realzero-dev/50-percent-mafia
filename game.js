@@ -166,7 +166,7 @@ function resolveNight(r,now=Date.now()){
 }
 function beginVote(r,now){requireThat(r.phase==='day','토론 중에만 투표를 시작할 수 있습니다.');r.votes.clear();r.voteReport=null;setPhase(r,'vote',now);log(r,'투표가 시작되었습니다.')}
 function vote(r,p,target,now=Date.now()){requireThat(r.phase==='vote'&&p.alive,'현재 투표할 수 없습니다.');requireThat(!r.votes.has(p.id),'이미 투표했습니다.');requireThat(target===null||(target!==p.id&&get(r,target)?.alive),'선택할 수 없는 대상입니다.');r.votes.set(p.id,target);if(alive(r).every(x=>r.votes.has(x.id)))resolveVote(r,now)}
-const VOTE_RESULT_MS=5000,JUDGMENT_TOSS_MS=2100,MAYOR_TOSS_MS=3000,JUDGMENT_FINAL_MS=4500;
+const VOTE_RESULT_MS=4000,JUDGMENT_TOSS_MS=2100,MAYOR_TOSS_MS=3000,JUDGMENT_FINAL_MS=4500;
 function judgmentStage(r,stage,now,duration){r.judgment.stage=stage;r.judgment.stageStartedAt=now;r.deadline=now+duration;}
 function resolveVote(r,now=Date.now()){
  if(r.phase!=='vote')return;

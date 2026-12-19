@@ -333,13 +333,13 @@ test('time reduction never creates a deadline less than five seconds away; expir
  g.adjustTime(r,d,'extend',14000);assert.equal(r.deadline,25000);
 });
 
-test('vote report is anonymous, shared by every viewer and has a dedicated five-second reveal',()=>{
+test('vote report is anonymous, shared by every viewer and has a dedicated four-second reveal',()=>{
  for(const kind of ['winner','tie','none']){
   const r=fixture(['mafia','police','doctor','mayor','medium']);r.phase='vote';const [m,p,d,y,t]=r.players;
   if(kind==='winner'){g.vote(r,m,p.id,1000);g.vote(r,d,p.id,1000);g.vote(r,y,t.id,1000);}
   if(kind==='tie'){g.vote(r,m,p.id,1000);g.vote(r,p,m.id,1000);}
   g.vote(r,t,null,1000);g.resolveVote(r,1000);
-  assert.equal(r.phase,'voteResult');assert.equal(r.deadline,6000);assert.equal(r.judgment,null);assert.deepEqual(r.seen,[]);
+  assert.equal(r.phase,'voteResult');assert.equal(r.deadline,5000);assert.equal(r.judgment,null);assert.deepEqual(r.seen,[]);
   const report=g.state(r,m,1000).voteReport;assert.equal(report.kind,kind);assert.equal(report.abstentions,1);
   assert.equal(report.unsubmitted,kind==='winner'?1:kind==='tie'?2:4);
   for(const q of r.players){const v=g.state(r,q,1000);assert.deepEqual(v.voteReport,report);assert(!v.me.canVote&&!v.me.canRoll&&!v.me.canJudge);}
@@ -347,7 +347,7 @@ test('vote report is anonymous, shared by every viewer and has a dedicated five-
   if(kind==='winner')assert.deepEqual(report.top,[{id:p.id,name:p.name,n:2}]);
   else if(kind==='tie')assert.deepEqual(report.top.map(x=>x.name).sort(),[m.name,p.name].sort());
   else assert.deepEqual(report.top,[]);
-  g.tick(r,5999);assert.equal(r.phase,'voteResult');g.tick(r,6000);
+  g.tick(r,4999);assert.equal(r.phase,'voteResult');g.tick(r,5000);
   assert.equal(r.phase,kind==='winner'?'judgment':'night');assert.equal(r.seen.length,kind==='winner'?1:0);
  }
 });

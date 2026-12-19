@@ -17,6 +17,13 @@
   if(j?.stage==='reroll')return {title:'재판정 시작!',detail:'이장의 능력이 성공했습니다. 심판 동전을 다시 던집니다.',theme:'reroll'};
   return null;
  }
+ // One public announcement, without revealing ballot details or requiring acknowledgment.
+ function voteNotice(report){
+  if(report?.kind==='winner'&&report.top?.[0]?.name)return report.top[0].name+'님이 심판대에 오릅니다.';
+  if(report?.kind==='tie')return '투표 동률로 심판대에 아무도 오르지 않았습니다.';
+  if(report?.kind==='none')return '유효 투표가 없어 심판대에 아무도 오르지 않았습니다.';
+  return null;
+ }
  function actionPrompt(s,selection){
   const m=s.me,selected=m.targets?.includes(selection)?s.players.find(p=>p.id===selection):null;
   if(s.phase==='lobby')return {text:'4명부터 게임 시작',tone:'neutral'};
@@ -53,6 +60,6 @@
    seen.add(seconds);return seconds===1?'countdownLast':'countdown';
   }};
  }
- const api={phaseInfo,mayorNotice,actionPrompt,createCountdown};
+ const api={phaseInfo,mayorNotice,voteNotice,actionPrompt,createCountdown};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.MafiaPresentation=api;
 })(typeof window!=='undefined'?window:null);
