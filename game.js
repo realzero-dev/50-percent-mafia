@@ -112,10 +112,10 @@ function resolveNight(r,now=Date.now()){
    if(p.role==='zombie'&&!p.turned&&attacks.some(a=>a.p.role==='mafia'&&a.t.id===p.id)&&!saves.has(p.id)&&!madKills.has(p.id)){p.turned=true;p.alive=true;const m=attacks.find(a=>a.p.role==='mafia'&&a.t.id===p.id).p;recordContact(r,p,m,'zombie');note(p,'좀비로 부활했습니다. 다음 밤부터 마피아 팀으로 공격할 수 있습니다.');note(m,`${p.name}님이 좀비로 전향했습니다.`);falling.delete(p.id)}
    else {p.alive=false;}
  }
- // Combat and protective reactions establish survival before delayed abilities are applied.
- const combatRoles=new Set(['mafia','zombie','doctor','mad']);
- const cancelled=effective.filter(a=>!a.p.alive&&!combatRoles.has(a.p.role)).map(a=>a.p.id);
- const applied=effective.filter(a=>a.p.alive||combatRoles.has(a.p.role));
+ // Only dawn abilities require the actor to survive; private night effects are completed before dawn.
+ const dawnRoles=new Set(['reporter','cleric']);
+ const cancelled=effective.filter(a=>!a.p.alive&&dawnRoles.has(a.p.role)).map(a=>a.p.id);
+ const applied=effective.filter(a=>a.p.alive||!dawnRoles.has(a.p.role));
  // The ability that was actually applied determines the private feedback. No attacker names/roles are sent.
  for(const a of effective.filter(a=>a.p.role==='doctor'))recordEffect(r,a.p,'doctor',{saved:hit.has(a.t.id)&&a.t.alive});
  for(const a of effective.filter(a=>a.p.role==='mad'))recordEffect(r,a.p,'mad',{outcome:hit.has(a.t.id)?'saved':'killed'});
@@ -124,7 +124,7 @@ function resolveNight(r,now=Date.now()){
    const labels=intercepted.map(a=>['mafia','zombie'].includes(a.p.role)?'공격':a.p.role==='doctor'?'치료':a.p.role==='mad'?(hit.has(a.t.id)?'치료':'치명적 효과'):a.p.role==='hacker'?'해킹':['police','medium','reporter'].includes(a.p.role)?'정보 확인':a.p.role==='cleric'?'부활':'밤 효과');
    recordEffect(r,guard.p,'gate',{targetName:guard.t.name,effects:[...new Set(labels)]});
  }
- // Dead actors cannot complete information, contact, hacking, reporting, or resurrection.
+ // Information, hacking and contact are night effects even if the actor dies. Reporting and resurrection require survival.
  for(const a of applied){const {p,t}=a;if(p.role==='hacker'){
    if(t.role==='mafia'){
      if(!p.contacted){

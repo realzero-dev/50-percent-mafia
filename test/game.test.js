@@ -9,7 +9,7 @@ test('failed attack is not lethal and failed action is not retriable',()=>{let r
 test('mad doctor saves an attacked target and kills an unattacked target',()=>{let a=fixture(['mafia','mad','police','mayor','medium']);act(a,0,2);act(a,1,2);g.resolveNight(a);assert(a.players[2].alive);let b=fixture(['mafia','mad','police','mayor','medium']);act(b,1,2);g.resolveNight(b);assert(!b.players[2].alive)});
 test('hacker contact counts only after success; post-contact hack reveals target role',()=>{let r=fixture(['mafia','hacker','police','doctor','mayor','medium']);assert(!g.countedMafia(r.players[1]));act(r,1,0);g.resolveNight(r);assert(g.countedMafia(r.players[1]));assert.equal(r.players[0].hackedNight,0);assert.equal(g.state(r,r.players[1]).me.allies[0].role,'mafia');r.phase='night';r.day=2;act(r,1,2);g.resolveNight(r);assert(r.players[1].inbox.some(x=>x.includes('경찰')));assert.equal(r.players[2].hackedNight,3);assert(r.players[2].inbox.some(x=>x.includes('해킹당했습니다')))});
 test('hack notification is private and next-night probability is 30 exactly once',()=>{let r=fixture(['mafia','hacker','police','doctor','mayor','medium']);act(r,1,2);g.resolveNight(r);assert.equal(r.phase,'nightResult');assert.equal(g.state(r,r.players[2]).me.nextChance,30);assert(!r.log.some(x=>x.includes('해킹')));r.phase='night';r.day=2;act(r,2,0);g.resolveNight(r);assert.deepEqual(r.seen,[50,30]);assert.equal(r.players[2].hackedNight,0);r.phase='night';r.day=3;act(r,2,0);g.resolveNight(r);assert.deepEqual(r.seen,[50,30,50])});
-test('Mafia attack kills hacker and blocks contact',()=>{let r=fixture(['mafia','hacker','police','doctor','mayor']);act(r,0,1);act(r,1,0);g.resolveNight(r);assert(!r.players[1].alive);assert(!r.players[1].contacted)});
+test('Mafia attack still kills hacker, but simultaneous successful contact is retained on both sides',()=>{let r=fixture(['mafia','hacker','police','doctor','mayor']);act(r,0,1);act(r,1,0);g.resolveNight(r);const [m,h]=r.players;assert(!h.alive);assert(h.contacted);assert.equal(m.contactNotices[0].id,h.contactNotices[0].id);assert.equal(m.contactNotices[0].partnerRole,'hacker');assert.equal(h.contactNotices[0].partnerRole,'mafia');assert(!g.endIfWin(r));});
 test('zombie remains dormant until lethal Mafia attack then can act',()=>{let r=fixture(['mafia','zombie','police','doctor','mayor','medium']);assert(!g.canAct(r.players[1]));act(r,0,1);g.resolveNight(r);assert(r.players[1].alive);assert(r.players[1].turned);assert(g.countedMafia(r.players[1]));assert(g.canAct(r.players[1]));r.phase='night';r.day=2;act(r,1,2);g.resolveNight(r);assert(!r.players[2].alive)});
 test('gatekeeper receives attack, treatment, hacking; original target stays safe',()=>{let r=fixture(['mafia','gate','police','doctor','hacker','mayor','medium']);act(r,0,2);act(r,1,2);act(r,3,2);act(r,4,2);g.resolveNight(r);assert(r.players[1].alive);assert(r.players[2].alive);assert.equal(r.players[1].hackedNight,2);assert.equal(r.players[2].hackedNight,0);let b=fixture(['mafia','gate','police','doctor','mayor']);act(b,0,2);act(b,1,2);g.resolveNight(b);assert(!b.players[1].alive);assert(b.players[2].alive)});
 test('medium and cleric target dead players, resurrection limited to one attempt',()=>{let r=fixture(['mafia','medium','cleric','doctor','police','mayor']);r.players[4].alive=false;assert(g.targets(r,r.players[1]).includes(r.players[4]));act(r,1,4);act(r,2,4);g.resolveNight(r);assert(r.players[1].inbox.some(x=>x.includes('경찰')));assert(r.players[4].alive);assert(r.players[2].used);assert(!g.canAct(r.players[2]))});
@@ -56,11 +56,9 @@ test('first successful contact creates a private stable notification for both pl
  assert.deepEqual(g.state(r,m).me.contactNotice,mn);assert.deepEqual(g.state(r,h).me.contactNotice,hn);
  r.phase='ended';g.reset(r);assert(r.players.every(p=>p.contactNotices.length===0));g.start(r);assert(r.players.every(p=>p.contactNotices.length===0));
 });
-test('failed, prevented, and redirected contact never generate contact success notifications',()=>{
+test('failed and redirected contact never generate contact success notifications',()=>{
  const a=fixture(['mafia','hacker','police','doctor','mayor'],[false]);
  act(a,1,0);g.resolveNight(a);assert(a.players.every(p=>p.contactNotices.length===0));
- const b=fixture(['mafia','hacker','police','doctor','mayor']);
- act(b,0,1);act(b,1,0);g.resolveNight(b);assert(b.players.every(p=>p.contactNotices.length===0));
  const c=fixture(['mafia','hacker','gate','doctor','mayor']);
  act(c,1,0);act(c,2,0);g.resolveNight(c);assert(c.players.every(p=>p.contactNotices.length===0));assert.equal(c.players[2].hackedNight,2);
 });
@@ -215,12 +213,11 @@ test('judgment death gets a private death notice only when the verdict is finali
  g.tick(r,r.deadline);assert.equal(r.players[2].effectNotices[0].kind,'death');assert.equal(r.players[2].effectNotices[0].cause,'judgment');
 });
 
-test('night casualties cannot report, investigate, hack, contact or resurrect; cancellation is private at dawn',()=>{
- for(const [role,targetIndex] of [['reporter',0],['police',0],['medium',5],['hacker',3],['hacker',0],['cleric',5]]){
+test('night casualties cannot report or resurrect; cancellation is private at dawn',()=>{
+ for(const [role,targetIndex] of [['reporter',0],['cleric',5]]){
   const r=fixture(['mafia',role,'doctor','mayor','mad','zombie']);
-  if(['medium','cleric'].includes(role))r.players[5].alive=false;
+  if(role==='cleric')r.players[5].alive=false;
   const [mafia,actor]=r.players,t=r.players[targetIndex];
-  if(role==='hacker'&&targetIndex!==0)actor.contacted=true;
   act(r,0,1);act(r,1,targetIndex);g.resolveNight(r);
   assert(!actor.alive,role);assert.equal(r.phase,'nightResult');
   assert.deepEqual(actor.investigationResults,[],role);
@@ -229,7 +226,7 @@ test('night casualties cannot report, investigate, hack, contact or resurrect; c
   assert.equal(actor.contactNotices.length,0,role);
   assert.equal(mafia.contactNotices.length,0,role);
   if(role==='reporter')assert(!actor.used);
-  if(role==='cleric'||role==='medium')assert(!t.alive);
+  if(role==='cleric')assert(!t.alive);
   assert.equal(g.state(r,actor).me.alive,true);
   assert(!actor.inbox.some(x=>x.includes('무효 처리')));
   assert(!actor.effectNotices.some(n=>n.kind==='death'));
@@ -241,13 +238,38 @@ test('night casualties cannot report, investigate, hack, contact or resurrect; c
   for(const q of r.players.filter(q=>q!==actor))assert(!JSON.stringify(g.state(r,q)).includes('abilityCancelled'));
  }
 });
-test('mad doctor casualty also loses contact and hacking even without a Mafia attack',()=>{
- for(const target of [0,3]){
-  const r=fixture(['mafia','hacker','mad','police','doctor','mayor']);
-  act(r,1,target);act(r,2,1);g.resolveNight(r);
-  assert(!r.players[1].alive);assert(!r.players[1].contacted);assert.equal(r.players[target].hackedNight,0);
-  g.tick(r,r.deadline);assert.equal(r.players[1].effectNotices.at(-1).abilityCancelled,true);
+test('night information and hacking remain available before dawn even if the actor dies',()=>{
+ for(const [role,target] of [['police',0],['medium',5],['hacker',3],['hacker',0]]){
+  const r=fixture(['mafia',role,'doctor','mayor','mad','zombie']);
+  const [m,p]=r.players,t=r.players[target];
+  if(role==='medium')t.alive=false;
+  if(role==='hacker'&&target!==0)p.contacted=true;
+  act(r,0,1);act(r,1,target);g.resolveNight(r);
+  assert.equal(r.phase,'nightResult');assert(!p.alive);assert(g.state(r,p).me.alive);
+  if(role==='police'||role==='medium'){
+   const result=g.state(r,p).me.investigationResults[0];assert(result);assert.equal(result.targetName,t.name);
+   for(const q of r.players.filter(q=>q!==p))assert(!JSON.stringify(g.state(r,q)).includes(result.id));
+  }else if(target===0){
+   const myNotice=g.state(r,p).me.contactNotice,mafiaNotice=g.state(r,m).me.contactNotice;
+   assert(p.contacted);assert.equal(myNotice.id,mafiaNotice.id);assert.equal(mafiaNotice.partnerName,p.name);
+   for(const q of r.players.filter(q=>q!==p&&q!==m))assert(!JSON.stringify(g.state(r,q)).includes(myNotice.id));
+  }else{
+   assert.equal(t.hackedNight,2);assert.equal(g.state(r,t).me.nextChance,30);assert(g.state(r,p).me.effectNotices.some(n=>n.kind==='hackRole'));
+  }
+  g.tick(r,r.deadline);assert.equal(g.state(r,p).me.alive,false);assert.equal(p.effectNotices.at(-1).kind,'death');assert(!p.effectNotices.at(-1).abilityCancelled);
  }
+});
+test('hacking still works when the mad doctor kills the hacker',()=>{
+ const r=fixture(['mafia','hacker','mad','police','doctor','mayor']);
+ act(r,1,3);act(r,2,1);g.resolveNight(r);
+ assert(!r.players[1].alive);assert.equal(r.players[3].hackedNight,2);
+ assert.equal(g.state(r,r.players[3]).me.nextChance,30);
+});
+test('a doctor dying during the night still saves another attacked player',()=>{
+ const r=fixture(['mafia','doctor','police','mad','mayor']);
+ act(r,0,2);act(r,1,2);act(r,3,1);g.resolveNight(r);
+ assert(!r.players[1].alive);assert(r.players[2].alive);assert.equal(r.players[1].effectNotices[0].saved,true);
+ g.tick(r,r.deadline);assert(!r.players[1].effectNotices.at(-1).abilityCancelled);
 });
 test('doctor-protected night actor retains the selected delayed ability',()=>{
  for(const [role,target] of [['reporter',0],['police',0],['hacker',0],['cleric',5],['medium',5]]){

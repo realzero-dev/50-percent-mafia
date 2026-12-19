@@ -1,1 +1,1 @@
-{"name":"50-percent-mafia","version":"0.5.2","private":true,"description":"11-role online social deduction game","engines":{"node":">=20"},"scripts":{"start":"node server.js","test":"node --test"}}
+{"name":"50-percent-mafia","version":"0.5.3","private":true,"description":"11-role online social deduction game","engines":{"node":">=20"},"scripts":{"start":"node server.js","test":"node --test"}}
