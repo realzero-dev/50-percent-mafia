@@ -67,6 +67,21 @@ test('candidate pool stays selected when another player joins, invalid pools rej
 test('four players can start, three players cannot',()=>{let r=g.newRoom('FOUR','host');g.join(r,'p1');g.join(r,'p2');assert.throws(()=>g.start(r),/최소 4명/);g.join(r,'p3');r.roles=[...g.ORDER];g.start(r);assert.equal(r.phase,'day');assert.equal(r.players.length,4);assert.equal(new Set(r.players.map(p=>p.role)).size,4);assert.equal(r.players.filter(p=>p.role==='mafia').length,1)});
 test('judgment remains visible briefly when no mayor is present before finalizing',()=>{let r=fixture(['mafia','doctor','police','medium'],[true]);r.phase='vote';r.votes.set(r.players[0].id,r.players[2].id);let now=Date.now();g.resolveVote(r,now);assert.equal(r.phase,'voteResult');g.tick(r,r.deadline);assert.equal(r.phase,'judgment');assert.equal(r.judgment.stage,'initial');assert.equal(g.state(r,r.players[2]).judgment.death,null);assert(r.players[2].alive);g.tick(r,r.deadline);assert.equal(r.judgment.stage,'final');assert(g.state(r,r.players[2]).judgment.death);assert(r.players[2].alive);g.tick(r,r.deadline);assert(!r.players[2].alive);assert.equal(r.phase,'night')});
 
+test('night progress is private even after a roll or submission; vote totals remain visible',()=>{
+ const r=fixture(['mafia','police','doctor','hacker','mayor'],[true,false]);
+ const [m,p,d,h,y]=r.players;
+ for(const q of r.players)assert.equal(g.state(r,q).progress,null);
+ g.rollNight(r,m);g.submitNight(r,m,d.id);
+ g.rollNight(r,p); // A failed roll is counted internally but is not publicly visible.
+ for(const q of r.players){
+  const v=g.state(r,q);assert.equal(v.progress,null);assert.equal(v.me.submitted,q===m||q===p);
+ }
+ g.submitNight(r,d,null);g.submitNight(r,h,null);
+ assert.equal(r.phase,'nightResult');assert(r.pendingMorning);
+ for(const q of r.players)assert.equal(g.state(r,q).progress,null);
+ g.tick(r,r.deadline);g.beginVote(r,Date.now());g.vote(r,m,null);
+ for(const q of r.players)assert.deepEqual(g.state(r,q).progress,{done:1,total:4});
+});
 test('night roll unlocks target selection privately and resolution does not reroll',()=>{const r=fixture(['mafia','police','doctor','mayor'],[true,false]);const [m,p,d]=r.players;let v=g.state(r,m).me;assert(v.canRoll);assert(!v.canNight);assert.deepEqual(v.targets,[]);assert.throws(()=>g.submitNight(r,m,p.id),/먼저 능력 판정/);g.rollNight(r,m);v=g.state(r,m).me;assert(v.canNight&&v.nightRoll.success);assert(v.targets.includes(p.id));assert.equal(g.state(r,p).me.rollResult,null);assert(!g.state(r,p).players.some(x=>x.rollResult));assert.throws(()=>g.rollNight(r,m));g.submitNight(r,m,p.id);assert.throws(()=>g.submitNight(r,m,d.id));g.rollNight(r,p);v=g.state(r,p).me;assert.equal(v.nightRoll.success,false);assert(!v.canNight&&!v.canRoll&&v.submitted);assert.throws(()=>g.submitNight(r,p,m.id));g.submitNight(r,d,null);assert.equal(r.phase,'nightResult');assert(!p.alive);assert.deepEqual(r.seen,[50,50]);assert.equal(g.state(r,p).me.rollResult.success,false)});
 test('no dead target means no roll; reporter retains its ability after failed roll',()=>{const r=fixture(['mafia','cleric','reporter','doctor','mayor'],[false]);const [m,c,p,d]=r.players;assert(!g.state(r,c).me.canRoll);assert.throws(()=>g.rollNight(r,c));g.rollNight(r,p);g.submitNight(r,m,null);g.submitNight(r,d,null);assert.equal(r.phase,'nightResult');assert(!p.used);assert(!c.used);assert.deepEqual(r.seen,[50]);});
 test('successful roll without target times out without effect',()=>{const r=fixture(['mafia','doctor','police','mayor'],[true]);g.rollNight(r,r.players[0]);g.tick(r,r.deadline);assert(r.players.every(p=>p.alive));assert.deepEqual(r.seen,[50]);assert.equal(r.phase,'nightResult');g.tick(r,r.deadline);g.nextNight(r,Date.now());assert(g.state(r,r.players[0]).me.canRoll);assert.equal(g.state(r,r.players[0]).me.nightRoll,null)});
