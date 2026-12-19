@@ -1,7 +1,7 @@
 'use strict';
 /* Original low-poly scene. Rendering uses WebGL directly; no external assets or engine downloads. */
 (function(){
-const villageLayout=window.MafiaVillage;
+const villageLayout=window.MafiaVillage,effects=window.MafiaEffects;
 const PI=Math.PI,TAU=PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const rgb=h=>{const v=parseInt(h.replace('#',''),16);return [(v>>16&255)/255,(v>>8&255)/255,(v&255)/255]};
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
@@ -91,13 +91,10 @@ function makeVillage(){const m=new Mesh();m.cyl(0,-.94,0,10.3,10.15,.84,'#4e4d38
 }
 const COLORS=['#a65644','#487e9b','#c3a24d','#658756','#8065a0','#cc8050','#418d83','#b06c8d','#657f9b','#b18b68','#857362','#7192aa','#bba754'];
 const SKINS=['#edc39b','#b98062','#d7a27d','#f0ceb0','#986348'];
-function avatar(m,p,i,x,z,angle,time,selected,isMe,raised,transition,walking=false){
+function avatar(m,p,i,x,z,angle,time,selected,isMe,raised,walking=false){
  const ca=COLORS[i%COLORS.length],skin=SKINS[i%SKINS.length],a=angle,y=raised?.44:.082;
- const t=transition?clamp((time-transition.time)/1.15,0,1):1;
- const flash=transition&&t<1;const glow=flash?(p.alive?'#e5dc91':'#c38e83'):null;
  if(walking){m.cyl(x,y-.009,z,.33,.33,.012,'#777362',12)}else{m.cyl(x,y-.004,z,.68,.68,.012,'#686653',18);m.cyl(x,y+.01,z,.55,.55,.018,p.alive?'#8c8b74':'#79786b',18);}
  if(!walking&&(selected||isMe))m.ring(x,y+.033,z,.58,.105,selected?'#ffe4a5':'#cdeaaf',32,.62);
- if(flash){const rr=.58+t*.54;m.ring(x,y+.037,z,rr,.08,glow,32,.7);if(p.alive){for(let k=0;k<7;k++){const v=k*TAU/7+time*.8;const r=.55+t*.25;m.ball(x+Math.cos(v)*r,y+.35+t*1.25,z+Math.sin(v)*r,.04,.08,.04,glow,.9,5,3)}}}
  if(!p.alive){
    m.box(x,y+.032,z,.79,.13,.50,'#6b746a',a);
    m.box(x,y+.15,z,.54,.60,.29,'#929c91',a);
@@ -106,7 +103,7 @@ function avatar(m,p,i,x,z,angle,time,selected,isMe,raised,transition,walking=fal
    const crossP=offset(rotation([0,.27,.155],a),x,y,z);m.box(...crossP,.065,.31,.026,'#c8c9b8',a);return [x,y+1.10,z]
  }
  const stride=walking?Math.sin(time*13+i*.7)*.17:0,stepL=Math.max(0,stride)*.45,stepR=Math.max(0,-stride)*.45;
- const bob=walking?Math.abs(Math.sin(time*13+i*.7))*.065:Math.sin(time*2.0+i*1.37)*.038,base=y+bob+(flash?(1-t)*.30:0);
+ const bob=walking?Math.abs(Math.sin(time*13+i*.7))*.065:Math.sin(time*2.0+i*1.37)*.038,base=y+bob;
  const local=(xx,yy,zz)=>offset(rotation([xx,yy,zz],a),x,base,z);
  const b=(xx,yy,zz,w,h,d,c,em=0)=>m.box(...local(xx,yy,zz),w,h,d,c,a,em);
  const ball=(xx,yy,zz,rx_,ry_,rz_,c,em=0)=>m.ball(...local(xx,yy,zz),rx_,ry_,rz_,c,em,9,5,a);
@@ -129,6 +126,53 @@ function avatar(m,p,i,x,z,angle,time,selected,isMe,raised,transition,walking=fal
  if(p.ready)m.ring(x,y+.052,z,.69,.035,'#c3e5a8',28,.65);
  return [x,base+2.02,z]
 }
+// Animated public life changes are built from the actual avatar mesh, never from a role.
+// Tilt/sink the body, grow the tombstone; reverse for a genuine public revival.
+function transformLife(m,start,x,y,z,heading,scale,tilt){
+ const c=Math.cos(tilt),sn=Math.sin(tilt),a=Math.cos(heading),b=Math.sin(heading);
+ function turn(px,py,pz){const localX=px*a-pz*b,localZ=px*b+pz*a,yy=py*c-localZ*sn,zz=py*sn+localZ*c;return [localX*a+zz*b,yy,-localX*b+zz*a]}
+ for(let k=start;k<m.data.length;k+=10){
+   const p=turn(m.data[k]-x,m.data[k+1]-y,m.data[k+2]-z),n=turn(m.data[k+3],m.data[k+4],m.data[k+5]);
+   m.data[k]=x+p[0]*scale;m.data[k+1]=y+Math.max(0,p[1]*scale);m.data[k+2]=z+p[2]*scale;
+   m.data[k+3]=n[0];m.data[k+4]=n[1];m.data[k+5]=n[2];
+ }
+}
+function lifeAvatar(m,p,i,x,z,angle,time,selected,self,raised,transition,walking,reduced){
+ if(!transition||reduced||time-transition.time>=1.8)return avatar(m,p,i,x,z,angle,time,selected,self,raised,walking);
+ const t=clamp((time-transition.time)/1.8,0,1),y=raised?.44:.082,pose=effects.lifePose(t,p.alive),col=p.alive?'#e9f4b5':'#c58f88';
+ if(pose.body>.015){const start=m.data.length;avatar(m,{...p,alive:true},i,x,z,angle,time,false,false,raised,false);transformLife(m,start,x,y,z,angle,pose.body,pose.tilt)}
+ if(pose.grave>.015){const start=m.data.length;avatar(m,{...p,alive:false},i,x,z,angle,time,false,false,raised,false);transformLife(m,start,x,y,z,angle,pose.grave,0)}
+ m.ring(x,y+.04,z,.64+t*.65,.07,col,32,.8);
+ for(let k=0;k<8;k++){const v=k*TAU/8+t*1.6,r=.45+t*.58,yy=y+.12+(p.alive?t:1-t)*1.65;m.ball(x+Math.cos(v)*r,yy,z+Math.sin(v)*r,.045,.085,.045,col,.9,5,3)}
+ if(p.alive&&t>.35){const r=.34+(1-t)*.22;m.cyl(x,y+.03,z,r,r*.48,.06,'#f2e9b0',18,0,.8)}
+ return [x,y+(p.alive?2.02:1.10),z];
+}
+// A small luminous 3D prop in the viewer's own scene. All props represent an
+// accepted choice, not the result of the attack, investigation or protection.
+function stroke(m,a,b,w,color){const d=sub(b,a),u=norm(cross(d,[0,0,1])),v=norm(cross(d,u));if(Math.hypot(...u)<.01)return;
+ const ends=[a,b].map(p=>[[1,1],[-1,1],[-1,-1],[1,-1]].map(([x,y])=>p.map((q,i)=>q+w*(x*u[i]+y*v[i]))));
+ for(let k=0;k<4;k++)m.face([ends[0][k],ends[0][(k+1)%4],ends[1][(k+1)%4],ends[1][k]],color,.92);
+ m.face(ends[0],color,.85);m.face(ends[1],color,.85);
+}
+function abilityEffect(m,cue,x,y,z,t,cam){
+ const color=cue.color,bob=.15*Math.sin(t*PI),size=.7+Math.sin(t*PI)*.36,base=y+.23+bob;
+ const local=(a,b,c=0)=>offset(rotation([a*size,b*size,c*size],cam),x,base,z),line=(a,b,w=.045,c=color)=>stroke(m,local(...a),local(...b),w,c);
+ m.ring(x,y-.04,z,.48+t*.76,.065,color,28,.85);
+ for(let j=0;j<6;j++){const a=j*TAU/6+t*TAU,r=.75+.12*Math.sin(j+t*PI);m.ball(x+Math.cos(a)*r,y+.08+Math.sin(t*PI)*.62,z+Math.sin(a)*r,.035,.065,.035,color,.95,5,3)}
+ switch(cue.shape){
+  case 'slash':for(let j=0;j<2;j++){const a=t*.6+j*.32;line([-.7+a,.2,0],[.44+a,1.30,0],.075);line([-.56+a,.25,.02],[.48+a,1.23,.02],.025,'#ffdac3')}break;
+  case 'claw':for(let j=0;j<3;j++){const a=j*.30-.30;line([-.55+a,.23,0],[.25+a,1.18,0],.055);line([.25+a,1.18,0],[.36+a,1.08,0],.04)}break;
+  case 'cross':line([0,.12],[0,1.15],.12);line([-.50,.64],[.50,.64],.12);break;
+  case 'scan':{const cy=.72,r=.44;for(let j=0;j<18;j++){const a=j*TAU/18,b=(j+1)*TAU/18;line([Math.cos(a)*r,cy+Math.sin(a)*r],[Math.cos(b)*r,cy+Math.sin(b)*r],.04)}line([.30,.40],[.65,.05],.07);line([-.47,.36+t*.7],[.47,.36+t*.7],.025,'#e2f5ff');break}
+  case 'grid':for(let j=0;j<3;j++)for(let k=0;k<3;k++){if((j+k+Math.floor(t*7))%3===0)continue;const p=local((j-1)*.30,.20+k*.30);m.box(...p,.18,.18,.075,color,cam,.9)}line([-.58,.2+t*.80],[.58,.2+t*.80],.025,'#d9fff4');break;
+  case 'vial':{const p=local(0,.20);m.cyl(...p,.31,.19,.62,color,12,cam,.60);m.cyl(...local(0,.82),.13,.13,.29,'#ddc5e7',10,cam,.65);m.cyl(...local(0,1.08),.17,.17,.12,'#baa480',10,cam);m.ball(...local(.18,1.25),.08,.08,.08,'#e7c7fa',.9,7,4);break}
+  case 'orb':m.ball(...local(0,.65),.37,.37,.37,color,.64,12,7);m.ball(...local(0,.65,.22),.13,.13,.13,'#f2e9ff',.95,8,5);for(let j=0;j<2;j++)m.ring(x,base+.48+j*.30,z,.44,.05,'#eee1ff',26,.8);break;
+  case 'paper':{const p=local(0,.17);m.box(...p,.84,.90,.05,'#e8dfbd',cam,.70);for(let j=0;j<4;j++)line([-.30,.31+j*.16,.06],[j===3?.12:.31,.31+j*.16,.06],.018,'#6c674f');break}
+  case 'shield':{const shape=[[-.50,1.06],[.50,1.06],[.42,.54],[0,.13],[-.42,.54]];m.face(shape.map(p=>local(...p)),'#786b4a',.55);shape.forEach((p,j)=>line(p,shape[(j+1)%shape.length],.06));line([0,.37],[0,.88],.045,'#fff1c8');break}
+  case 'light':line([0,.10],[0,1.37],.075,'#fff0b0');line([-.46,.75],[.46,.75],.065);for(let j=0;j<3;j++)m.ring(x,base+j*.33+t*.18,z,.34+j*.15,.035,color,24,.85);break;
+  case 'coin':m.ring(x,base+.58,z,.64,.09,color,32,.9);break;
+ }
+}
 function coin(m,progress,death,camera){
  const tossing=progress!==null,turn=tossing?progress*PI*10:death?PI:0;
  const y=1.65+(tossing?Math.sin(progress*PI)*1.85:0),a=camera+turn;
@@ -142,8 +186,8 @@ const frag='precision mediump float;varying vec3 vColor;void main(){gl_FragColor
 function shader(gl,type,source){let s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
 function createScene(canvas,labels,{preview=false,onSelect=()=>{},fallback=null}={}){
  let gl=null,ctx=null,program=null,ap,an,ac,vp,nightU,staticBuffer,dynamicBuffer;const village=makeVillage();
- try{gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('WebGL unavailable');program=gl.createProgram();gl.attachShader(program,shader(gl,gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl,gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.enable(gl.DEPTH_TEST);ap=gl.getAttribLocation(program,'aPos');an=gl.getAttribLocation(program,'aNormal');ac=gl.getAttribLocation(program,'aColor');vp=gl.getUniformLocation(program,'uVP');nightU=gl.getUniformLocation(program,'uNight');staticBuffer=gl.createBuffer();dynamicBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,staticBuffer);gl.bufferData(gl.ARRAY_BUFFER,village,gl.STATIC_DRAW);canvas.dataset.renderer='webgl'}catch(e){if(gl){const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement}gl=null;ctx=canvas.getContext('2d',{alpha:false});canvas.dataset.renderer='canvas3d';if(!ctx){if(fallback)fallback.hidden=false;return {update(){},select(){},reset(){},zoomBy(){}}}}
- const mobileZoom=matchMedia('(orientation: landscape) and (max-height: 620px)'),reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');let state=null,stateSync=0,selection=null,angle=.10,night=0,drag=null,last=0,zoom=1,focus=0,overview=0;const labelMap=new Map(),leaderMap=new Map(),labelSize=new Map(),life=new Map(),transitions=new Map(),movement=villageLayout.createMovement();
+ try{gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('WebGL unavailable');program=gl.createProgram();gl.attachShader(program,shader(gl,gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl,gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.enable(gl.DEPTH_TEST);ap=gl.getAttribLocation(program,'aPos');an=gl.getAttribLocation(program,'aNormal');ac=gl.getAttribLocation(program,'aColor');vp=gl.getUniformLocation(program,'uVP');nightU=gl.getUniformLocation(program,'uNight');staticBuffer=gl.createBuffer();dynamicBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,staticBuffer);gl.bufferData(gl.ARRAY_BUFFER,village,gl.STATIC_DRAW);canvas.dataset.renderer='webgl'}catch(e){if(gl){const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement}gl=null;ctx=canvas.getContext('2d',{alpha:false});canvas.dataset.renderer='canvas3d';if(!ctx){if(fallback)fallback.hidden=false;return {update(){},select(){},reset(){},zoomBy(){},playAbility(){},clearAbility(){}}}}
+ const mobileZoom=matchMedia('(orientation: landscape) and (max-height: 620px)'),reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');let state=null,stateSync=0,selection=null,angle=.10,night=0,drag=null,last=0,zoom=1,focus=0,overview=0,privateCue=null;const labelMap=new Map(),leaderMap=new Map(),labelSize=new Map(),transitions=new Map(),movement=villageLayout.createMovement();
  const mock=Array.from({length:7},(_,i)=>({id:'p'+i,name:'',alive:true}));
  function draw(buffer,count){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);for(const [a,n,o] of [[ap,3,0],[an,3,12],[ac,4,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,40,o)}gl.drawArrays(gl.TRIANGLES,0,count/10)}
  // A software 3D depth buffer avoids painter-order artifacts on low-end/unsupported GPUs.
@@ -166,7 +210,7 @@ function createScene(canvas,labels,{preview=false,onSelect=()=>{},fallback=null}
    if(!cpuCache||cpuCache.key!==key){const image=ctx.createImageData(W,H),pixels=new Uint32Array(image.data.buffer),staticPixels=new Uint32Array(N),staticDepth=new Float32Array(N),dynamicDepth=new Float32Array(N);staticPixels.fill(pixel(...bg.map(v=>Math.round(v*255))));staticDepth.fill(Infinity);raster(village,staticPixels,staticDepth);cpuCache={key,image,pixels,staticPixels,staticDepth,dynamicDepth}}
    const c=cpuCache;c.pixels.set(c.staticPixels);c.dynamicDepth.set(c.staticDepth);raster(data,c.pixels,c.dynamicDepth);ctx.putImageData(c.image,0,0);
  }
- function update(s){if(s&&state&&(villageLayout.isHomePhase(s.phase)!==villageLayout.isHomePhase(state.phase)))zoom=1;state=s;stateSync=Date.now();movement.update(s,performance.now()/1000);if(!labels)return;for(const p of s?.players||[]){if(life.has(p.id)&&life.get(p.id)!==p.alive)transitions.set(p.id,{time:performance.now()/1000});life.set(p.id,p.alive)}const ids=new Set(s?.players.map(p=>p.id)||[]);for(const [id,l] of labelMap)if(!ids.has(id)){l.remove();labelMap.delete(id);leaderMap.get(id)?.remove();leaderMap.delete(id);labelSize.delete(id);life.delete(id);transitions.delete(id)}for(const p of s?.players||[]){let l=labelMap.get(p.id);if(!l){l=document.createElement('button');l.type='button';l.className='world-label';l.addEventListener('click',()=>onSelect(p.id));const line=document.createElement('span');line.className='home-label-line';line.hidden=true;line.setAttribute('aria-hidden','true');labels.append(line,l);labelMap.set(p.id,l);leaderMap.set(p.id,line)}const home=p.alive&&villageLayout.isHomePhase(s.phase);l.textContent=p.name+(p.id===s.me.id?' (나)':'')+(p.alive?'':' †');l.title=home?p.name+'의 집':p.name;l.dataset.location=home?'home':p.alive?'plaza':'grave'}}
+ function update(s){if(s&&state&&(villageLayout.isHomePhase(s.phase)!==villageLayout.isHomePhase(state.phase)))zoom=1;const now=performance.now()/1000;if(!s||!state||s.code!==state.code||s.phase==='lobby'||state.phase==='ended'&&s.phase!=='ended')transitions.clear();if(!s||!state||s.code!==state.code||!villageLayout.isHomePhase(s.phase))privateCue=null;for(const p of effects.lifeChanges(state,s))transitions.set(p.id,{time:now});state=s;stateSync=Date.now();movement.update(s,now);if(!labels)return;const ids=new Set(s?.players.map(p=>p.id)||[]);for(const [id,l] of labelMap)if(!ids.has(id)){l.remove();labelMap.delete(id);leaderMap.get(id)?.remove();leaderMap.delete(id);labelSize.delete(id);transitions.delete(id)}for(const p of s?.players||[]){let l=labelMap.get(p.id);if(!l){l=document.createElement('button');l.type='button';l.className='world-label';l.addEventListener('click',()=>onSelect(p.id));const line=document.createElement('span');line.className='home-label-line';line.hidden=true;line.setAttribute('aria-hidden','true');labels.append(line,l);labelMap.set(p.id,l);leaderMap.set(p.id,line)}const home=p.alive&&villageLayout.isHomePhase(s.phase);l.textContent=p.name+(p.id===s.me.id?' (나)':'')+(p.alive?'':' †');l.title=home?p.name+'의 집':p.name;l.dataset.location=home?'home':p.alive?'plaza':'grave'}}
  function labelStyle(){if(!labels||!state)return;for(const p of state.players){const l=labelMap.get(p.id);if(!l)continue;const allowed=state.me.targets.includes(p.id);l.className='world-label'+(p.id===state.me.id?' me':'')+(!p.alive?' dead':'')+(allowed?' selectable':'')+(p.id===selection?' selected':'')+(state.phase==='lobby'&&p.ready?' ready':'')+(l.dataset.location==='home'?' home':'');l.disabled=!allowed;l.setAttribute('aria-label',`${p.name}${allowed?' 선택':''}`)}for(const [id,l] of labelMap){labelSize.set(id,{w:l.offsetWidth||80,h:l.offsetHeight||26})}}
  function reset(){angle=.10;zoom=1}
  function zoomBy(f){zoom=clamp(zoom*f,.76,1.85)}
@@ -185,7 +229,10 @@ function createScene(canvas,labels,{preview=false,onSelect=()=>{},fallback=null}
   doors.set(slot,pose.doorOpen);
   const [x,z]=pose.pos,raised=pose.mode==='judgment'&&Math.hypot(x,z)<1.3,self=s?.me.id===p.id,chosen=selection===p.id;
   let loc=null;
-  if(pose.visible)loc=avatar(m,p,slot,x,z,pose.heading,time,chosen,self,raised,transitions.get(p.id),pose.moving);
+  if(pose.visible)loc=lifeAvatar(m,p,slot,x,z,pose.heading,time,chosen,self,raised,transitions.get(p.id),pose.moving,reduceMotion.matches);
+  if(privateCue?.targetId===p.id&&s?.code===privateCue.code&&s.day===privateCue.day&&villageLayout.isHomePhase(s.phase)&&!reduceMotion.matches){
+   const t=(time-privateCue.time)/1.85;if(t>=0&&t<1){const hx=p.alive?home.x:x,hz=p.alive?home.z:z,hy=p.alive?home.h+home.h*.46+.55:1.25;abilityEffect(m,privateCue,hx,hy,hz,t,A)}
+  }
   // At night, labels and selection rings stay on each player's own doorway,
   // regardless of any private action, its target or its success/failure.
   if(p.alive&&villageLayout.isHomePhase(s?.phase)){
@@ -209,8 +256,8 @@ function createScene(canvas,labels,{preview=false,onSelect=()=>{},fallback=null}
   }
  }
  for(const home of villageLayout.homes)houseDoor(m,home,doors.get(home.slot)||0);
- if(s?.phase==='judgment'&&s.judgment){const j=s.judgment,tossing=['initial','reroll'].includes(j.stage),serverNow=s.serverTime+Date.now()-stateSync,progress=tossing?clamp((serverNow-j.stageStartedAt)/Math.max(1,s.deadline-j.stageStartedAt),0,1):null,death=j.stage==='mayor'?j.initialDeath:j.death;coin(m,progress,death,A);m.ring(0,.451,0,1.42,.12,tossing?'#dfc77c':death?'#eaa48b':'#b6e0a1',36,.5)}const data=new Float32Array(m.data);if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);if(data.length)draw(dynamicBuffer,data.length)}else drawCanvas(mat,w,h,dpr,bg,data)}
- requestAnimationFrame(frame);return {update(s){update(s);labelStyle()},select(id){selection=id;labelStyle()},reset,zoomBy};
+ if(s?.phase==='judgment'&&s.judgment){const j=s.judgment,tossing=['initial','reroll'].includes(j.stage),serverNow=s.serverTime+Date.now()-stateSync,progress=tossing?clamp((serverNow-j.stageStartedAt)/Math.max(1,s.deadline-j.stageStartedAt),0,1):null,death=j.stage==='mayor'?j.initialDeath:j.death;coin(m,progress,death,A);if(j.stage==='mayor'||j.stage==='reroll'){const t=clamp((serverNow-j.stageStartedAt)/Math.max(1,s.deadline-j.stageStartedAt),0,1);if(!reduceMotion.matches)abilityEffect(m,effects.roles.mayor,0,.53,0,t,A)}m.ring(0,.451,0,1.42,.12,tossing?'#dfc77c':death?'#eaa48b':'#b6e0a1',36,.5)}const data=new Float32Array(m.data);if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);if(data.length)draw(dynamicBuffer,data.length)}else drawCanvas(mat,w,h,dpr,bg,data)}
+ requestAnimationFrame(frame);return {update(s){update(s);labelStyle()},select(id){selection=id;labelStyle()},reset,zoomBy,playAbility(cue){if(!preview&&state?.code===cue.code&&state.day===cue.day&&villageLayout.isHomePhase(state.phase))privateCue={...cue,time:performance.now()/1000}},clearAbility(){privateCue=null}};
 }
 window.MafiaScene={create:createScene};
 })();

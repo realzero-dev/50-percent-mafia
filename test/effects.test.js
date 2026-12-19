@@ -1,0 +1,45 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fx=require('../public/effects'),g=require('../game');
+test('all eleven roles have distinct presentation shapes and authorized sound cues',()=>{
+ assert.deepEqual(Object.keys(fx.roles).sort(),Object.keys(g.ROLES).sort());
+ assert.equal(new Set(Object.values(fx.roles).map(r=>r.shape)).size,11);
+ assert.equal(new Set(Object.values(fx.roles).map(r=>r.sound)).size,11);
+ const sound=require('node:fs').readFileSync(require.resolve('../public/sound.js'),'utf8');
+ for(const role of Object.values(fx.roles))assert(sound.includes(role.sound+':'));
+});
+test('ability cinematic requires viewer-owned success, live eligible actor and validated target',()=>{
+ const p={id:'t',name:'target'},state={code:'A',day:2,phase:'night',me:{role:'mad',alive:true,canNight:true,nightRoll:{success:true},targets:['t']},players:[p]};
+ const cue=fx.abilityCue(state,'night',{target:'t'});
+ assert.equal(cue.shape,'vial');assert.equal(cue.targetName,p.name);assert(!/살해|치료|사망|성공/.test(cue.title));
+ for(const [patch,act,data] of [
+  [{},'night',{target:null}],[{},'night',{target:'wrong'}],[{},'vote',{target:'t'}],
+  [{alive:false},'night',{target:'t'}],[{canNight:false},'night',{target:'t'}],[{nightRoll:{success:false}},'night',{target:'t'}],
+  [{role:'zombie',turned:false},'night',{target:'t'}],[{role:'mayor'},'night',{target:'t'}]
+ ])assert.equal(fx.abilityCue({...state,me:{...state.me,...patch}},act,data),null);
+ assert.equal(fx.abilityCue({...state,phase:'day'},'night',{target:'t'}),null);
+ assert.equal(fx.abilityCue({...state,me:{...state.me,role:'zombie',turned:true}},'night',{target:'t'}).shape,'claw');
+});
+test('life transition never reveals pending night deaths, secret zombie conversion, or reset',()=>{
+ const old={code:'A',phase:'night',day:1,players:[{id:'a',name:'A',alive:true},{id:'b',name:'B',alive:false},{id:'z',name:'Z',alive:true}]};
+ const next={...old,phase:'day',day:2,players:old.players.map(p=>p.id==='z'?{...p,turned:true,role:'zombie'}:{...p,alive:!p.alive})};
+ assert.deepEqual(fx.lifeChanges(old,{...next,phase:'nightResult'}),[]);
+ assert.deepEqual(fx.lifeChanges(old,next),[{id:'a',name:'A',alive:false},{id:'b',name:'B',alive:true}]);
+ assert.deepEqual(fx.lifeChanges(next,next),[]);assert.deepEqual(fx.lifeChanges(null,next),[]);
+ assert.deepEqual(fx.lifeChanges({...next,phase:'ended'},{...next,day:1,phase:'day'}),[]);
+ assert.deepEqual(fx.lifeChanges(old,{...next,phase:'lobby'}),[]);
+});
+test('life pose settles from body to grave and exactly reverses for resurrection',()=>{
+ assert.deepEqual(fx.lifePose(0,false),{body:1,tilt:0,grave:0});
+ assert.equal(fx.lifePose(1,false).body,0);assert.equal(fx.lifePose(1,false).grave,1);
+ assert.deepEqual(fx.lifePose(0,true),fx.lifePose(1,false));assert.deepEqual(fx.lifePose(1,true),fx.lifePose(0,false));
+ for(const t of [0,.2,.4,.6,.8,1])assert.deepEqual(fx.lifePose(t,true),fx.lifePose(1-t,false));
+});
+test('real server views only animate the public roster after night result and never expose conversion',()=>{
+ const r=g.newRoom('real','mafia',1000,()=>true);const m=r.players[0],d=g.join(r,'doctor'),z=g.join(r,'zombie'),h=g.join(r,'hacker'),p=g.join(r,'police');
+ [m,d,z,h,p].forEach((x,i)=>x.role=['mafia','doctor','zombie','hacker','police'][i]);r.phase='night';r.day=1;r.deadline=100000;
+ const start=g.state(r,d);g.rollNight(r,m,1100);g.submitNight(r,m,z.id,1100);g.submitNight(r,d,null,1100);g.submitNight(r,h,null,1100);g.submitNight(r,p,null,1100);
+ assert.equal(r.phase,'nightResult');assert(z.turned);assert.deepEqual(fx.lifeChanges(start,g.state(r,d)),[]);
+ g.tick(r,r.deadline);assert.deepEqual(fx.lifeChanges(start,g.state(r,d)),[]);
+ assert.equal(g.state(r,d).me.contactNotices.length,0);assert.equal(g.state(r,z).me.contactNotices[0].kind,'zombie');
+});

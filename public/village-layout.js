@@ -52,8 +52,8 @@
      // A newly public death is represented at the plaza, never as a visible night movement.
      from=dest.pos;
     }else if(prior&&prior.mode==='grave'){
-     // The server has already publicly revealed this revival; return from the home.
-     from=dest.mode==='home'?dest.pos:dest.home.inside;fromMode='home';
+     // Public revival rises directly from the grave in the plaza.
+     from=dest.pos;fromMode=dest.mode;
     }else if((restarted||fresh&&justStarted||oldPhase==='lobby'&&nextPhase==='day')&&dest.mode==='plaza'){
      from=dest.home.inside;fromMode='home';
     }else if(prior){from=sampleEntry(prior,now).pos;fromMode=prior.mode}

@@ -23,7 +23,7 @@ test('night entrance opens the door, walking ends inside; polling and nightResul
  m.update(view('day',p,3),20);const exit=m.sample('p0',20);assert(exit.visible&&exit.moving&&exit.doorOpen>0);
  assert.deepEqual(m.sample('p0',23).pos,seat);assert(!m.overview(23));
 });
-test('only public deaths at dawn change into plaza graves, while revived players return from home',()=>{
+test('only public deaths at dawn change into plaza graves, while revived players rise from their grave',()=>{
  const m=v.createMovement(),p=players(5);p[4].alive=false;
  m.update(view('day',p,2),0);m.update(view('night',p,2),10);
  const masked=p.map(x=>({...x}));m.update(view('nightResult',masked,2,{me:{role:'mafia',targets:['p2'],rollResult:{success:true}}}),14);
@@ -32,7 +32,7 @@ test('only public deaths at dawn change into plaza graves, while revived players
  m.update(view('day',dawn,3),20);
  assert.equal(m.sample('p2',20).mode,'grave');assert.equal(m.sample('p2',20).moving,false);
  assert.deepEqual(m.sample('p2',20).pos,v.seatFor(2,5));
- const revived=m.sample('p4',20);assert(revived.visible&&revived.moving);assert.deepEqual(revived.pos,v.homes[v.slotFor(4,5)].inside);
+ const revived=m.sample('p4',20);assert(revived.visible&&!revived.moving);assert.deepEqual(revived.pos,v.seatFor(4,5));
 });
 test('movement does not depend on roles, selected target, ability success or private chat',()=>{
  const a=v.createMovement(),b=v.createMovement(),p=players(11);
@@ -56,17 +56,17 @@ test('short landscape nameplate packing keeps 11 clickable buttons in bounds and
  }
 });
 test('scene renders finite 3D geometry and anchors the night labels on houses through dawn',()=>{
- const fs=require('node:fs'),vm=require('node:vm');let now=0,frame,uploaded=0;
+ const fs=require('node:fs'),vm=require('node:vm');let now=0,frame,uploaded=0,lastMesh=0;
  const gl={
   ARRAY_BUFFER:1,STATIC_DRAW:2,DYNAMIC_DRAW:3,TRIANGLES:4,FLOAT:5,VERTEX_SHADER:6,FRAGMENT_SHADER:7,COMPILE_STATUS:8,LINK_STATUS:9,DEPTH_TEST:10,COLOR_BUFFER_BIT:16,DEPTH_BUFFER_BIT:32,
   createProgram:()=>({}),createShader:()=>({}),createBuffer:()=>({}),getShaderParameter:()=>true,getProgramParameter:()=>true,getAttribLocation:()=>1,getUniformLocation:()=>({}),
-  bufferData(target,data){assert(data.length%10===0);assert(data.every(Number.isFinite));uploaded++},
+  bufferData(target,data){assert(data.length%10===0);assert(data.every(Number.isFinite));uploaded++;if(data.length&&uploaded>1)lastMesh=data.length},
  };
  for(const method of ['attachShader','linkProgram','useProgram','enable','bindBuffer','shaderSource','compileShader','enableVertexAttribArray','vertexAttribPointer','drawArrays','viewport','clearColor','clear','uniformMatrix4fv','uniform1f'])gl[method]=()=>{};
  const children=[],canvas={clientWidth:800,clientHeight:220,width:0,height:0,dataset:{},getContext:()=>gl,addEventListener(){}};
  const labels={append(...nodes){children.push(...nodes)}};
  const document={hidden:false,createElement:()=>({dataset:{},style:{},offsetWidth:85,offsetHeight:28,remove(){},addEventListener(){},setAttribute(){}})};
- const sandbox={window:{MafiaVillage:v},document,Math,Float32Array,performance:{now:()=>now*1000},matchMedia:()=>({matches:false}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
+ const sandbox={window:{MafiaVillage:v,MafiaEffects:require('../public/effects')},document,Math,Float32Array,performance:{now:()=>now*1000},matchMedia:()=>({matches:false}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../public/scene.js'),'utf8'),sandbox);
  const scene=sandbox.window.MafiaScene.create(canvas,labels),p=players(11);
  const s=(phase,day,targets=[])=>view(phase,p,day,{me:{id:'p0',targets}});
@@ -78,4 +78,20 @@ test('scene renders finite 3D geometry and anchors the night labels on houses th
  now=5;frame(now*1000);scene.update(s('nightResult',2));now=6;frame(now*1000);
  scene.update(s('day',3));now=7;frame(now*1000);
  assert(buttons.every(n=>n.dataset.location==='plaza'));assert(uploaded>=5);
+ // Each role produces finite, nonempty original geometry without changing who is alive.
+ scene.update(s('night',3,['p1']));now=12;frame(now*1000);const nightSize=lastMesh;
+ for(const [role,profile] of Object.entries(require('../public/effects').roles)){
+  scene.playAbility({...profile,role,code:'A',day:3,targetId:'p1'});now+=.25;frame(now*1000);
+  assert(lastMesh>nightSize,role+' geometry');
+ }
+ scene.clearAbility();now+=.3;frame(now*1000);assert.equal(lastMesh,nightSize);
+ // Public deaths and revival render all intermediate body/grave geometry, and do not replay on polls.
+ const dead=p.map(q=>({...q}));dead[2].alive=false;
+ const q=dead.map(q=>({...q}));q[2].alive=true;q[3].alive=false;
+ scene.update(view('day',dead,4,{me:{id:'p0',targets:[]}}));now+=3;frame(now*1000);
+ scene.update(view('day',q,5,{me:{id:'p0',targets:[]}}));const start=now;
+ for(const t of [.1,.45,.9,1.35,1.79,2]){now=start+t;frame(now*1000);}
+ assert.equal(buttons.find(b=>b.textContent==='P3 †').dataset.location,'grave');
+ assert.equal(buttons.find(b=>b.textContent==='P2').dataset.location,'plaza');
+
 });
