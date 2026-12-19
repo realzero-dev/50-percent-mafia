@@ -19,7 +19,7 @@
   if(!s||action!=='night'||s.phase!=='night'||!s.me?.alive||!s.me.canNight||s.me.nightRoll?.success!==true||!data?.target||!s.me.targets?.includes(data.target))return null;
   const role=roles[s.me.role],target=s.players.find(p=>p.id===data.target);
   if(!role||!target||s.me.role==='mayor'||s.me.role==='zombie'&&!s.me.turned)return null;
-  return {...role,title:'능력을 사용했습니다.',role:s.me.role,targetId:target.id,targetName:target.name,code:s.code,day:s.day};
+  return {...role,role:s.me.role,targetId:target.id,targetName:target.name,code:s.code,day:s.day};
  }
  function lifeChanges(old,s){
   if(!old||!s||old.code!==s.code||old.phase==='lobby'||old.phase==='ended'||s.phase==='lobby'||(s.phase==='nightResult'&&old.phase!=='judgment')||s.day<old.day)return [];

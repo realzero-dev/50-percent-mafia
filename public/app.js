@@ -293,7 +293,9 @@ function playAbility(cue){
  // Never send the cue to any other client or suggest that the server applied the effect.
  if(!s||s.code!==cue.code||s.day!==cue.day||!['night','nightResult'].includes(s.phase))return;
  const box=$('abilityCinematic');clearTimeout(abilityTimer);box.hidden=true;
- $('abilityTitle').textContent=cue.title;void box.offsetWidth;box.hidden=false;
+ box.dataset.role=cue.role;box.style.setProperty('--ability-accent',cue.color);
+ $('abilityIcon').textContent=cue.icon;$('abilityTitle').textContent=cue.title;
+ $('abilityTarget').textContent=cue.targetName;void box.offsetWidth;box.hidden=false;
  world?.playAbility?.(cue);window.MafiaSound?.play(cue.sound);
  abilityTimer=setTimeout(()=>{box.hidden=true;abilityUntil=0;showPendingNotices()},2050);
 }
