@@ -15,6 +15,10 @@ test('bots talk, vote and use abilities without submitting the human action',()=
  g.rollNight(r,human,now);assert.equal(r.phase,'nightResult');assert.equal(g.state(r,human,now).me.rollResult.success,false);
 });
 test('bot police prioritizes known suspects from its own investigation',()=>{const v={me:{id:'a',role:'police',team:'시민',allies:[],inbox:['b님의 진영은 마피아입니다.'],targets:['b','c']},players:[{id:'a',name:'a'},{id:'b',name:'b'},{id:'c',name:'c'}],log:[]};for(let i=0;i<20;i++)assert.equal(practice.selectTarget(v,true),'b')});
+test('AI mafia never selects itself as an attack target',()=>{
+ const v={me:{id:'a',role:'mafia',team:'마피아',allies:[{id:'b'}],inbox:[],targets:['a','b']},players:[{id:'a',name:'a'},{id:'b',name:'b'}],log:[]};
+ assert.equal(practice.selectTarget(v),'b');v.me.targets=['a'];assert.equal(practice.selectTarget(v),null);
+});
 test('practice bot progression survives simulated complete games across selected roles',()=>{
  let finished=0;
  for(const role of g.ORDER){

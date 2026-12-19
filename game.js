@@ -1,7 +1,7 @@
 'use strict';
 const {randomInt,randomBytes}=require('node:crypto');
 const ROLES={
- mafia:{name:'마피아',team:'마피아',desc:'밤에 50% 확률로 한 명을 공격합니다.'},
+ mafia:{name:'마피아',team:'마피아',desc:'밤에 50% 확률로 한 명을 공격합니다. 자신도 공격 대상으로 선택할 수 있으며, 치료받지 못하면 사망합니다.'},
  hacker:{name:'해커',team:'마피아 보조',desc:'50% 확률로 해킹. 대상의 다음 밤 성공률을 30%로 낮춥니다. 마피아를 해킹하면 접선합니다. 접선 전에는 경찰 조사에서 시민으로 표시됩니다. 접선 후 성공한 해킹은 대상 직업도 확인합니다.'},
  zombie:{name:'좀비',team:'시민 → 마피아',desc:'마피아에게 쓰러지면 부활해 마피아 팀으로 전향합니다. 다음 밤부터 50% 확률로 공격합니다.'},
  police:{name:'경찰',team:'시민',desc:'50% 확률로 대상의 진영을 조사합니다. 미접선 해커와 잠복 좀비는 시민으로 판정됩니다.'},
@@ -94,7 +94,7 @@ function publishMorning(r){
 function nextDay(r,now){publishMorning(r);publishNewspaper(r);if(endIfWin(r))return;r.day++;r.votes.clear();r.judgment=null;setPhase(r,'day',now);log(r,`${r.day}일 차 낮이 시작되었습니다.`)}
 function canAct(p){return p.alive&&p.role&&p.role!=='mayor'&&!(p.role==='zombie'&&!p.turned)&&!(['cleric','reporter'].includes(p.role)&&p.used)}
 function eligible(r){return alive(r).filter(p=>canAct(p)&&targets(r,p).length>0)}
-function targets(r,p){if(!canAct(p))return [];if(['medium','cleric'].includes(p.role))return r.players.filter(t=>!t.alive);return alive(r).filter(t=>(t.id!==p.id||['doctor','mad'].includes(p.role))&&!(p.role==='zombie'&&mafiaSide(t)))}
+function targets(r,p){if(!canAct(p))return [];if(['medium','cleric'].includes(p.role))return r.players.filter(t=>!t.alive);return alive(r).filter(t=>(t.id!==p.id||['mafia','doctor','mad'].includes(p.role))&&!(p.role==='zombie'&&mafiaSide(t)))}
 function chance(r,p){return p.hackedNight===r.day?30:50}
 function currentRoll(r,p){const result=r.nightRolls.get(p.id);return result?.day===r.day?result:null}
 function recordRoll(r,p,kind,prob){const result={id:id(),kind,day:r.day,chance:prob,success:r.roll(prob)};p.rollResult=result;note(p,`${r.day}일 차 ${kind==='night'?'밤':'심판'} · ${prob}% 능력 판정 ${result.success?'성공':'실패'}`);return result}

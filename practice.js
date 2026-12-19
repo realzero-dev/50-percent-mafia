@@ -41,7 +41,7 @@ function selectTarget(v,voting=false){
   return choose(notAllies.length?notAllies:all).id;
  }
  if(role==='doctor'||role==='cleric'){const citizens=all.filter(p=>knownTeam(v,p)==='시민');const self=all.find(p=>p.id===v.me.id);if(self&&randomInt(3)===0)return self.id;return choose(citizens.length?citizens:all).id}
- if(['mafia','zombie','hacker'].includes(role)){const noAllies=all.filter(p=>knownTeam(v,p)!=='마피아');return choose(noAllies.length?noAllies:all).id}
+ if(['mafia','zombie','hacker'].includes(role)){const others=all.filter(p=>p.id!==v.me.id),noAllies=others.filter(p=>knownTeam(v,p)!=='마피아');return choose(noAllies.length?noAllies:others)?.id??null}
  if(['police','reporter','medium'].includes(role)){const unknown=all.filter(p=>!knownTeam(v,p));return choose(unknown.length?unknown:all).id}
  return choose(all).id;
 }
