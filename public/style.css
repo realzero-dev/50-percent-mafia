@@ -646,3 +646,15 @@ body:has(#game[data-chat-keyboard="true"]:not([hidden])) main{height:var(--chat-
  #game .phase-announcement:not([hidden]),#game .mayor-announcement:not([hidden]){animation:none;opacity:1}
  #game .room-header,#game .world-vignette{transition:none}
 }
+
+/* v0.5.9: the same authorized player selection is anchored to the residence during the night. */
+#game .world-label.home{background:#182c3bec;border-color:#91abc4;color:#edf5ff;box-shadow:0 3px 7px #030b14a0;max-width:132px}
+#game .world-label.home::before{content:"⌂ ";color:#d9e6f1;font-size:12px}
+#game .world-label.home.me{color:#ffe4a2;border-color:#dbbf7a}
+#game .world-label.home.selectable{border-color:#dfc17e;background:#27413b;box-shadow:0 0 8px #e2c37260,0 3px 8px #0007;color:#fff3d9}
+#game .world-label.home.selected{outline:2px solid #fff1c5;background:#e7c68c;color:#221b13;border-color:#f5dca3}
+@media(orientation:landscape) and (max-height:620px){
+ #game .world-label.home{max-width:105px;font-size:11px;padding:4px 6px}
+ #game .world-label.home.selectable{min-height:30px;padding:5px 7px}
+}
+#game .home-label-line{position:absolute;height:1px;background:#d1e1df9c;pointer-events:none;transform-origin:0 50%;z-index:1;box-shadow:0 0 2px #0c1a26}

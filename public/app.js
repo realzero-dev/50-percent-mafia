@@ -239,7 +239,7 @@ function syncQuick(){const b=$('quickAction'),h=$('quickHint');let label='광장
  else if(s.phase==='day'){label=s.practice&&s.host===s.me.id?'연습 · 투표 시작':'대화하기';hint=s.me.timeAdjustment?.used?'시간 조정 완료':'시계 옆 ±10초 · 하루 한 번';fn=s.practice&&s.host===s.me.id?()=>mobilePanel('action'):()=>mobilePanel('chat')}
  else if(s.me.canJudge){label='재판정 결정';hint='이장 능력 사용 가능';fn=()=>mobilePanel('action')}
  else if(s.me.canRoll){label=`동전 던지기 (${s.me.chance}%)`;hint='성공해야 능력 사용 가능';fn=()=>action('rollNight')}
- else if(s.me.canVote||s.me.canNight){label=selected?(s.me.canVote?'투표 확정':'능력 확정'):'대상 선택';hint=selected?`${selected.name} 선택됨`:'광장에서 이름표를 선택하세요';fn=selected?()=>action(s.me.canVote?'vote':'night',{target:selected.id}):()=>mobilePanel('action')}
+ else if(s.me.canVote||s.me.canNight){label=selected?(s.me.canVote?'투표 확정':'능력 확정'):'대상 선택';hint=selected?`${selected.name} 선택됨`:(s.me.canNight?'집·묘비 이름표를 선택하세요':'광장에서 이름표를 선택하세요');fn=selected?()=>action(s.me.canVote?'vote':'night',{target:selected.id}):()=>mobilePanel('action')}
  else{label=s.me.submitted?'제출 완료':s.me.nightRoll?.success===false?'판정 실패':s.phase==='nightResult'?'아침 대기':'진행 중';hint=s.progress?`${s.progress.done}/${s.progress.total}명 제출`:'다음 단계를 기다려 주세요';disabled=true}
  b.textContent=label;h.textContent=hint;b.disabled=disabled;b.dataset.attention=String(!disabled&&(s.me.canJudge||s.me.canRoll||s.me.canVote||s.me.canNight));b.onclick=fn;
 }

@@ -6,7 +6,7 @@
    case 'day':return {icon:'☀',title:s.day===1?'첫 번째 낮':s.day+'일 차 · 아침',detail:s.day===1?'토론을 시작하세요':'밤의 결과가 공개됩니다',theme:'dawn'};
    case 'vote':return {icon:'◇',title:'투표 시작',detail:'의심되는 플레이어를 선택하세요',theme:'vote'};
    case 'judgment':return {icon:'⚖',title:'운명의 심판',detail:'앞면은 생존 · 뒷면은 사망',theme:'judgment'};
-   case 'night':return {icon:'☾',title:s.day+'일 차 · 밤',detail:'능력 판정과 함께 밤이 시작됩니다',theme:'night'};
+   case 'night':return {icon:'☾',title:s.day+'일 차 · 밤',detail:'각자의 집으로 돌아갑니다',theme:'night'};
    case 'nightResult':return {icon:'☾',title:'밤이 끝나갑니다',detail:'아침에 밤의 결과가 공개됩니다',theme:'night'};
    default:return null;
   }
@@ -37,7 +37,7 @@
   if(m.canRoll)return {text:'먼저 동전을 던져 능력을 판정하세요',tone:'action'};
   if(m.canVote||m.canNight){
    const verb=m.canVote?'투표':'능력';
-   return {text:selected?selected.name+' 선택됨 · '+verb+' 확정 버튼을 누르세요':(m.canVote?'투표할 플레이어를 선택하세요':'판정 성공 · 능력 대상을 선택하세요'),tone:'action'};
+   return {text:selected?selected.name+' 선택됨 · '+verb+' 확정 버튼을 누르세요':(m.canVote?'투표할 플레이어를 선택하세요':'판정 성공 · 대상의 집 또는 묘비를 선택하세요'),tone:'action'};
   }
   return {text:'다음 단계를 기다려 주세요',tone:'neutral'};
  }

@@ -1,0 +1,81 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const v=require('../public/village-layout');
+const players=n=>Array.from({length:n},(_,i)=>({id:'p'+i,alive:true,name:'P'+i}));
+const view=(phase,people,day=1,extra={})=>({code:'A',phase,day,players:people,settings:{day:60},serverTime:1000,deadline:61000,...extra});
+test('all counts from 4–11 get distinct, evenly distributed homes and radial plaza seats',()=>{
+ assert.equal(v.homes.length,11);
+ for(let n=4;n<=11;n++){
+  const slots=players(n).map((_,i)=>v.slotFor(i,n));assert.equal(new Set(slots).size,n);
+  for(let i=0;i<n;i++){const h=v.homes[slots[i]],seat=v.seatFor(i,n);assert(Math.abs(Math.atan2(seat[1],seat[0])-Math.atan2(h.z,h.x))<.0001);assert(Math.hypot(...h.door)>Math.hypot(...seat));assert(Math.hypot(...h.inside)>Math.hypot(...h.door));}
+ }
+});
+test('night entrance opens the door, walking ends inside; polling and nightResult do not restart motion',()=>{
+ const m=v.createMovement(),p=players(4);m.update(view('day',p,2),0);
+ const seat=m.sample('p0',0).pos;
+ m.update(view('night',p,2),10);
+ assert.deepEqual(m.sample('p0',10).pos,seat);assert(m.sample('p0',10.5).moving);
+ const before=m.sample('p0',11.25);assert(before.doorOpen>=0);
+ m.update(view('night',p,2),11);assert.deepEqual(m.sample('p0',11.25),before);
+ const nearDoor=m.sample('p0',11.55);assert(nearDoor.doorOpen>0);
+ m.update(view('nightResult',p,2),11.6);
+ assert.equal(m.sample('p0',13).visible,false);assert.equal(m.sample('p0',13).doorOpen,0);assert(m.overview(13));
+ m.update(view('day',p,3),20);const exit=m.sample('p0',20);assert(exit.visible&&exit.moving&&exit.doorOpen>0);
+ assert.deepEqual(m.sample('p0',23).pos,seat);assert(!m.overview(23));
+});
+test('only public deaths at dawn change into plaza graves, while revived players return from home',()=>{
+ const m=v.createMovement(),p=players(5);p[4].alive=false;
+ m.update(view('day',p,2),0);m.update(view('night',p,2),10);
+ const masked=p.map(x=>({...x}));m.update(view('nightResult',masked,2,{me:{role:'mafia',targets:['p2'],rollResult:{success:true}}}),14);
+ assert.equal(m.sample('p2',15).visible,false);assert.equal(m.sample('p4',15).mode,'grave');
+ const dawn=p.map(x=>({...x}));dawn[2].alive=false;dawn[4].alive=true;
+ m.update(view('day',dawn,3),20);
+ assert.equal(m.sample('p2',20).mode,'grave');assert.equal(m.sample('p2',20).moving,false);
+ assert.deepEqual(m.sample('p2',20).pos,v.seatFor(2,5));
+ const revived=m.sample('p4',20);assert(revived.visible&&revived.moving);assert.deepEqual(revived.pos,v.homes[v.slotFor(4,5)].inside);
+});
+test('movement does not depend on roles, selected target, ability success or private chat',()=>{
+ const a=v.createMovement(),b=v.createMovement(),p=players(11);
+ for(const m of [a,b])m.update(view('day',p,2),1);
+ a.update(view('night',p,2,{me:{role:'mafia',targets:['p1'],rollResult:{success:true}}}),10);
+ b.update(view('night',p,2,{me:{role:'doctor',targets:['p8'],rollResult:{success:false}}}),10);
+ for(const x of p)assert.deepEqual(a.sample(x.id,11.4),b.sample(x.id,11.4));
+});
+test('reconnection during night immediately shows home labels and no hidden walk; reduced motion settles at destination',()=>{
+ const m=v.createMovement(),p=players(4);m.update(view('night',p),20);
+ assert(!m.sample('p1',20).visible);assert.equal(m.sample('p1',20).doorOpen,0);
+ m.update(view('day',p,2),30);assert(m.sample('p1',30).moving);assert(!m.sample('p1',30,true).moving);
+ assert.deepEqual(m.sample('p1',30,true).pos,v.seatFor(1,4));
+});
+test('short landscape nameplate packing keeps 11 clickable buttons in bounds and avoids collisions',()=>{
+ const points=v.homes.map((home,i)=>({id:i,x:320+Math.cos(home.theta)*90,y:88+Math.sin(home.theta)*62,w:94,h:30}));
+ const packed=[...v.placeLabels(points,640,180).values()];assert.equal(packed.length,11);
+ for(let i=0;i<packed.length;i++){
+  const a=packed[i];assert(a.x-a.w/2>=0&&a.x+a.w/2<=640&&a.y-a.h>=0&&a.y<=180);
+  for(let j=0;j<i;j++){const b=packed[j];assert(Math.abs(a.x-b.x)>=(a.w+b.w)/2||a.y-a.h>=b.y||b.y-b.h>=a.y,'nameplate overlap');}
+ }
+});
+test('scene renders finite 3D geometry and anchors the night labels on houses through dawn',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');let now=0,frame,uploaded=0;
+ const gl={
+  ARRAY_BUFFER:1,STATIC_DRAW:2,DYNAMIC_DRAW:3,TRIANGLES:4,FLOAT:5,VERTEX_SHADER:6,FRAGMENT_SHADER:7,COMPILE_STATUS:8,LINK_STATUS:9,DEPTH_TEST:10,COLOR_BUFFER_BIT:16,DEPTH_BUFFER_BIT:32,
+  createProgram:()=>({}),createShader:()=>({}),createBuffer:()=>({}),getShaderParameter:()=>true,getProgramParameter:()=>true,getAttribLocation:()=>1,getUniformLocation:()=>({}),
+  bufferData(target,data){assert(data.length%10===0);assert(data.every(Number.isFinite));uploaded++},
+ };
+ for(const method of ['attachShader','linkProgram','useProgram','enable','bindBuffer','shaderSource','compileShader','enableVertexAttribArray','vertexAttribPointer','drawArrays','viewport','clearColor','clear','uniformMatrix4fv','uniform1f'])gl[method]=()=>{};
+ const children=[],canvas={clientWidth:800,clientHeight:220,width:0,height:0,dataset:{},getContext:()=>gl,addEventListener(){}};
+ const labels={append(...nodes){children.push(...nodes)}};
+ const document={hidden:false,createElement:()=>({dataset:{},style:{},offsetWidth:85,offsetHeight:28,remove(){},addEventListener(){},setAttribute(){}})};
+ const sandbox={window:{MafiaVillage:v},document,Math,Float32Array,performance:{now:()=>now*1000},matchMedia:()=>({matches:false}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../public/scene.js'),'utf8'),sandbox);
+ const scene=sandbox.window.MafiaScene.create(canvas,labels),p=players(11);
+ const s=(phase,day,targets=[])=>view(phase,p,day,{me:{id:'p0',targets}});
+ scene.update(s('day',2));now=1;frame(now*1000);
+ scene.update(s('night',2,['p1']));now=2;frame(now*1000);
+ let buttons=children.filter(n=>n.className.startsWith('world-label'));
+ assert.equal(buttons.length,11);assert(buttons.every(n=>n.dataset.location==='home'));
+ assert.equal(buttons.filter(n=>n.className.includes('selectable')).length,1);
+ now=5;frame(now*1000);scene.update(s('nightResult',2));now=6;frame(now*1000);
+ scene.update(s('day',3));now=7;frame(now*1000);
+ assert(buttons.every(n=>n.dataset.location==='plaza'));assert(uploaded>=5);
+});
