@@ -78,7 +78,7 @@ test('12 illustrated role icons use distinct atlas cells and the role-keyed pres
  const keys=[...css.matchAll(/\.role-icon\[data-role-icon="([a-z]+)"\]\{--role-x:([\d.]+)%;--role-y:([\d.]+)%\}/g)];
  assert.deepEqual(keys.map(x=>x[1]).sort(),Object.keys(g.ROLES).sort());
  assert.equal(new Set(keys.map(x=>x[2]+','+x[3])).size,12);
- assert(css.includes('background-size:400% 400%')&&css.includes('url("/role-icons.webp")'));
+ assert(css.includes('background-size:var(--role-atlas-size,400% 400%)')&&css.includes('url("/role-icons.webp")'));
  const image=fs.readFileSync(path.join(__dirname,'../public/role-icons.webp'));
  assert.equal(image.toString('ascii',0,4),'RIFF');assert.equal(image.toString('ascii',8,12),'WEBP');
  assert(image.length<250000,'atlas should stay small for mobile users');
@@ -86,4 +86,14 @@ test('12 illustrated role icons use distinct atlas cells and the role-keyed pres
  assert(app.includes('Object.entries(roles).map(([id,r])')&&app.includes("roleIcon(id,'role-guide-icon')"));
  // The public village player-rendering block never receives an icon for secret roles.
  assert(!app.includes("roleIcon(p.role,'avatar')"));
+});
+
+test('three revised emblems use a separate refined atlas while nine originals remain unchanged',()=>{
+ const fs=require('node:fs'),path=require('node:path'),css=fs.readFileSync(require.resolve('../public/style.css'),'utf8');
+ const keys=[...css.matchAll(/\.role-icon\[data-role-icon="([a-z]+)"\]\{--role-x:([\d.]+)%;--role-y:([\d.]+)%;--role-atlas-size:200% 200%\}/g)];
+ assert.deepEqual(keys.map(x=>x[1]).sort(),['gate','mad','mayor']);
+ assert.equal(new Set(keys.map(x=>x[2]+','+x[3])).size,3);
+ assert(css.includes('url("/role-icons-refined.webp")'));
+ const image=fs.readFileSync(path.join(__dirname,'../public/role-icons-refined.webp'));
+ assert.equal(image.toString('ascii',8,12),'WEBP');assert(image.length<150000);
 });
