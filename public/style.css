@@ -804,10 +804,10 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
 .role-icon[data-role-icon="cleric"]{--role-x:33.333333%;--role-y:66.666667%}
 .role-icon[data-role-icon="gate"]{--role-x:66.666667%;--role-y:66.666667%}
 .role-icon[data-role-icon="thug"]{--role-x:100%;--role-y:66.666667%}
-/* Three refined emblems; the other nine keep their original illustrations. */
-.role-icon:is([data-role-icon="mad"],[data-role-icon="mayor"],[data-role-icon="gate"]){--role-atlas:url("/role-icons-refined.webp");--role-atlas-size:200% 200%}
+/* Refined icon artwork: two sprite cells plus a symbolic, portrait-free mayor emblem. */
+.role-icon:is([data-role-icon="mad"],[data-role-icon="gate"]){--role-atlas:url("/role-icons-refined.webp");--role-atlas-size:200% 200%}
 .role-icon[data-role-icon="mad"]{--role-x:0%;--role-y:0%;--role-atlas-size:200% 200%}
-.role-icon[data-role-icon="mayor"]{--role-x:100%;--role-y:0%;--role-atlas-size:200% 200%}
+.role-icon[data-role-icon="mayor"]{--role-atlas:url("/role-icon-mayor.webp");--role-atlas-size:100% 100%;--role-x:0%;--role-y:0%}
 .role-icon[data-role-icon="gate"]{--role-x:0%;--role-y:100%;--role-atlas-size:200% 200%}
 #roleDialog .role-emblem[data-role-icon]{display:block;width:100px;height:100px;border-radius:18px;border:1px solid #d9b879;box-shadow:0 0 16px #d3a7673d;margin:8px auto}
 #game #ribbonEmblem[data-role-icon]{width:44px;height:44px;flex-basis:44px;border-radius:9px}

@@ -88,12 +88,14 @@ test('12 illustrated role icons use distinct atlas cells and the role-keyed pres
  assert(!app.includes("roleIcon(p.role,'avatar')"));
 });
 
-test('three revised emblems use a separate refined atlas while nine originals remain unchanged',()=>{
+test('revised emblems use refined art while nine originals remain unchanged',()=>{
  const fs=require('node:fs'),path=require('node:path'),css=fs.readFileSync(require.resolve('../public/style.css'),'utf8');
  const keys=[...css.matchAll(/\.role-icon\[data-role-icon="([a-z]+)"\]\{--role-x:([\d.]+)%;--role-y:([\d.]+)%;--role-atlas-size:200% 200%\}/g)];
- assert.deepEqual(keys.map(x=>x[1]).sort(),['gate','mad','mayor']);
- assert.equal(new Set(keys.map(x=>x[2]+','+x[3])).size,3);
+ assert.deepEqual(keys.map(x=>x[1]).sort(),['gate','mad']);
+ assert.equal(new Set(keys.map(x=>x[2]+','+x[3])).size,2);
  assert(css.includes('url("/role-icons-refined.webp")'));
  const image=fs.readFileSync(path.join(__dirname,'../public/role-icons-refined.webp'));
  assert.equal(image.toString('ascii',8,12),'WEBP');assert(image.length<150000);
+ assert(css.includes('[data-role-icon="mayor"]{--role-atlas:url("/role-icon-mayor.webp");--role-atlas-size:100% 100%'));
+ const mayor=fs.readFileSync(path.join(__dirname,'../public/role-icon-mayor.webp'));assert.equal(mayor.toString('ascii',8,12),'WEBP');assert(mayor.length<60000);
 });
