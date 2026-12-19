@@ -197,23 +197,41 @@ def night():
     s.export("night.mp3")
 
 def vote():
-    # Time pressure: asymmetric repeated notes, urgent bowed stabs and pounding toms.
-    s=Score(122,8,919)
-    chords=[(38,[50,51,56,57]),(38,[50,53,56,57]),(39,[51,55,57,62]),(33,[49,51,55,61]),
-            (38,[50,51,56,57]),(34,[50,53,56,58]),(39,[51,55,57,62]),(33,[49,51,55,61])]
-    for i,(bass,c) in enumerate(chords):
-        b=i*4
-        for j,a in enumerate((0,.75,1.5,2,2.75,3.5)):
-            s.note(b+a,.38,bass if j%3!=2 else bass+12,.17,"bass",-.09)
-        for j,k in enumerate([0,1,0,2,0,1,3,2]):
-            s.note(b+j*.5,.29,c[k],.115 if j%2==0 else .085,"stacc",-.42)
-            if j in (1,4,7):s.note(b+j*.5,.23,c[(k+2)%4]+12,.043,"stacc",.47)
-        s.note(b,3.75,c[2],.046,"scrape",.31)
-        for a in (0,1.5,2.75,3.5):s.drum(b+a,"taiko",.15 if a==0 else .10)
-        for a in (1,3):s.drum(b+a,"snare",.105,.16)
-        for j in range(8):s.drum(b+j*.5,"wood" if j%2==0 else "tick",.038,.52 if j%2==0 else -.52)
+    # A suffocating, ominous interrogation cue. No bright clock ticks, cheerful
+    # syncopation or upper melody: persistent D/E-flat semitone and tritone tension.
+    # The pulse stays driven without becoming a jaunty dance rhythm.
+    s=Score(96,8,9316)
+    progression=[
+      (38,50,51,56),(38,50,51,54),(39,51,52,57),(38,50,51,56),
+      (38,50,53,56),(37,49,50,55),(39,51,52,57),(38,50,51,56)]
+    for i,(root,low,cluster,tritone) in enumerate(progression):
+        b=4*i
+        # Floor-level rumbling pedal, bowed unison and a close-pitched uneasy cluster.
+        s.note(b,3.84,root-12,.12,"bass",0)
+        s.note(b,3.82,root,.18,"cello",-.20)
+        s.note(b,3.76,low,.092,"bow",-.49)
+        s.note(b+.10,3.60,cluster,.072,"scrape",.42)
+        s.note(b+.35,3.45,tritone,.067,"scrape",.16)
+        # Deliberately low repeated warning figure instead of a rising tune.
+        for j,a in enumerate((0,1,2,2.5,3)):
+            n=root if j!=3 else root+1
+            s.note(b+a,.40,n,.125 if j in (0,2) else .091,"stacc",-.37)
+        if i in (1,3,5,7):
+            s.note(b+2.0,1.72,tritone-12,.105,"brass",.33)
+            s.note(b+2.15,1.65,cluster-12,.085,"scrape",-.48)
+        else:
+            s.note(b+.1,1.75,root,.105,"brass",.32)
+        # Dark and massive drums; an accelerating double impact at the end of every phrase.
+        for a,v in ((0,.24),(1.0,.085),(2,.19),(3,.12),(3.5,.08)):
+            s.drum(b+a,"taiko",v,-.08)
+        s.drum(b,"boom",.16)
+        s.drum(b+2.0,"kick",.12)
+        # Soft iron strike and dull skin instead of bright mechanical clicks.
+        s.drum(b+1.65,"metal",.028,-.60)
+        s.drum(b+2.65,"frame",.055,.35)
         if i in (3,7):
-            for j in range(4):s.drum(b+3+j*.25,"frame",.045+j*.029,-.3+j*.2)
+            for j in range(4):s.drum(b+3+j*.25,"taiko",.055+j*.025,-.15+j*.1)
+            s.note(b+2.7,1.20,tritone,.067,"scrape",.53)
     s.export("vote.mp3")
 
 def judgment():
