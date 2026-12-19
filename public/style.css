@@ -784,3 +784,51 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
  #threatDialog h2{font-size:clamp(18px,5.4vh,26px);margin:5px 0}
  #threatMessage{font-size:13px;margin:7px 0;line-height:1.4}
 }
+
+/* Role atlas: original 12 distinct illustrations, never attached to unknown players. */
+.role-icon[data-role-icon],#roleDialog .role-emblem[data-role-icon],#game #ribbonEmblem[data-role-icon],#investigationDialog .investigation-emblem[data-role-icon]{
+ display:inline-block;flex-shrink:0;aspect-ratio:1;overflow:hidden;vertical-align:middle;object-fit:contain;
+ background-image:url("/role-icons.webp");background-size:400% 400%;background-repeat:no-repeat;
+ background-position:var(--role-x,0%) var(--role-y,0%);background-color:#15191b;
+ border:1px solid #b69b62;border-radius:22%;color:transparent;
+}
+.role-icon[data-role-icon="mafia"]{--role-x:0%;--role-y:0%}
+.role-icon[data-role-icon="hacker"]{--role-x:33.333333%;--role-y:0%}
+.role-icon[data-role-icon="zombie"]{--role-x:66.666667%;--role-y:0%}
+.role-icon[data-role-icon="police"]{--role-x:100%;--role-y:0%}
+.role-icon[data-role-icon="doctor"]{--role-x:0%;--role-y:33.333333%}
+.role-icon[data-role-icon="reporter"]{--role-x:33.333333%;--role-y:33.333333%}
+.role-icon[data-role-icon="mad"]{--role-x:66.666667%;--role-y:33.333333%}
+.role-icon[data-role-icon="medium"]{--role-x:100%;--role-y:33.333333%}
+.role-icon[data-role-icon="mayor"]{--role-x:0%;--role-y:66.666667%}
+.role-icon[data-role-icon="cleric"]{--role-x:33.333333%;--role-y:66.666667%}
+.role-icon[data-role-icon="gate"]{--role-x:66.666667%;--role-y:66.666667%}
+.role-icon[data-role-icon="thug"]{--role-x:100%;--role-y:66.666667%}
+#roleDialog .role-emblem[data-role-icon]{width:100px;height:100px;border-radius:18px;border:1px solid #d9b879;box-shadow:0 0 16px #d3a7673d;margin:8px auto}
+#game #ribbonEmblem[data-role-icon]{width:44px;height:44px;flex-basis:44px;border-radius:9px}
+#game .ability-sigil #abilityIcon[data-role-icon]{width:100%;height:100%;border-radius:50%;border:0}
+.role-guide-header{display:flex;align-items:center;gap:10px;min-width:0}
+.role-guide-copy{min-width:0}
+.role-guide-icon{width:58px;height:58px;flex-basis:58px}
+.role-choice-icon{width:30px;height:30px;flex-basis:30px}
+.role-choice-icon+span{word-break:keep-all;min-width:0}
+.role-label{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;max-width:100%;line-height:1.25}
+.role-label>span:last-child{min-width:0;overflow-wrap:anywhere}
+.role-icon-mini{width:26px;height:26px;flex-basis:26px}
+#roleName .role-icon-mini{width:36px;height:36px;flex-basis:36px}
+#practiceRoleDesc:has(.role-practice-icon){display:flex;align-items:center;gap:10px;text-align:left}
+.role-practice-icon{width:56px;height:56px;flex-basis:56px}
+.practice-role-copy{display:grid;gap:3px;min-width:0}
+#newspaperRole .role-icon-mini,#investigationResult .role-icon-mini,#effectOutcome .role-icon-mini{width:40px;height:40px;flex-basis:40px}
+#gameResultPlayers .role-icon-mini{width:22px;height:22px;flex-basis:22px}
+@media(orientation:landscape) and (max-height:620px){
+ #roleDialog .role-emblem[data-role-icon]{width:clamp(48px,19vh,88px);height:clamp(48px,19vh,88px);margin:4px auto}
+ #game #ribbonEmblem[data-role-icon]{width:32px;height:32px;flex-basis:32px}
+ .role-guide-icon{width:42px;height:42px;flex-basis:42px}
+ .role-choice-icon{width:24px;height:24px;flex-basis:24px}
+ .role-practice-icon{width:42px;height:42px;flex-basis:42px}
+ .role-label{gap:4px}
+ #newspaperRole .role-icon-mini,#investigationResult .role-icon-mini,#effectOutcome .role-icon-mini{width:30px;height:30px;flex-basis:30px}
+ #gameResultPlayers .role-icon-mini{width:18px;height:18px;flex-basis:18px}
+}
+@media(orientation:landscape) and (max-width:670px){#game #ribbonEmblem[data-role-icon]{display:inline-block;width:26px;height:26px;flex-basis:26px}}

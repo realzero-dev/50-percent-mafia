@@ -72,3 +72,18 @@ test('real server views only animate the public roster after night result and ne
  g.tick(r,r.deadline);assert.deepEqual(fx.lifeChanges(start,g.state(r,d)),[]);
  assert.equal(g.state(r,d).me.contactNotices.length,0);assert.equal(g.state(r,z).me.contactNotices[0].kind,'zombie');
 });
+
+test('12 illustrated role icons use distinct atlas cells and the role-keyed presentation is wired to private and revealed views',()=>{
+ const fs=require('node:fs'),path=require('node:path'),css=fs.readFileSync(require.resolve('../public/style.css'),'utf8'),app=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
+ const keys=[...css.matchAll(/\.role-icon\[data-role-icon="([a-z]+)"\]\{--role-x:([\d.]+)%;--role-y:([\d.]+)%\}/g)];
+ assert.deepEqual(keys.map(x=>x[1]).sort(),Object.keys(g.ROLES).sort());
+ assert.equal(new Set(keys.map(x=>x[2]+','+x[3])).size,12);
+ assert(css.includes('background-size:400% 400%')&&css.includes('url("/role-icons.webp")'));
+ const image=fs.readFileSync(path.join(__dirname,'../public/role-icons.webp'));
+ assert.equal(image.toString('ascii',0,4),'RIFF');assert.equal(image.toString('ascii',8,12),'WEBP');
+ assert(image.length<250000,'atlas should stay small for mobile users');
+ for(const selector of ['$('+ "'modalRoleIcon'" +')','$('+ "'ribbonEmblem'" +')','$('+ "'abilityIcon'" +')'])assert(app.includes('setRoleIcon('+selector),selector);
+ assert(app.includes('Object.entries(roles).map(([id,r])')&&app.includes("roleIcon(id,'role-guide-icon')"));
+ // The public village player-rendering block never receives an icon for secret roles.
+ assert(!app.includes("roleIcon(p.role,'avatar')"));
+});
