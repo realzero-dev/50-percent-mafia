@@ -22,6 +22,7 @@
   if(s.phase==='lobby')return {text:'4명부터 게임 시작',tone:'neutral'};
   if(s.phase==='ended')return {text:s.winner+' 팀 승리 · 결과를 확인하세요',tone:'neutral'};
   if(!m.alive)return {text:'관전 중 · 사망자 대화 이용 가능',tone:'neutral'};
+  if(s.phase==='voteResult')return {text:'투표 결과 발표 중 · 다음 단계로 자동 진행',tone:'neutral'};
   if(s.phase==='nightResult')return {text:'아침에 밤의 결과가 공개됩니다',tone:'neutral'};
   if(s.phase==='judgment'){
    if(m.canJudge)return {text:'이장 능력 사용 가능 · 재판정 여부를 선택하세요',tone:'action'};

@@ -7,16 +7,16 @@ test('private state never includes another player role or token',()=>{let r=fixt
 test('Mafia success is rolled exactly once; doctor saves',()=>{let r=fixture(['mafia','doctor','police','mayor','medium'],[true,true]);act(r,0,2);act(r,1,2);g.resolveNight(r);assert.equal(r.players[2].alive,true);assert.deepEqual(r.seen,[50,50]);assert.equal(r.phase,'nightResult')});
 test('failed attack is not lethal and failed action is not retriable',()=>{let r=fixture(['mafia','doctor','police','mayor','medium'],[false]);assert.throws(()=>g.submitNight(r,r.players[0],r.players[2].id),/먼저 능력 판정/);g.rollNight(r,r.players[0]);assert.throws(()=>g.rollNight(r,r.players[0]));assert.throws(()=>g.submitNight(r,r.players[0],r.players[2].id));g.resolveNight(r);assert(r.players[2].alive);assert.deepEqual(r.seen,[50])});
 test('mad doctor saves an attacked target and kills an unattacked target',()=>{let a=fixture(['mafia','mad','police','mayor','medium']);act(a,0,2);act(a,1,2);g.resolveNight(a);assert(a.players[2].alive);let b=fixture(['mafia','mad','police','mayor','medium']);act(b,1,2);g.resolveNight(b);assert(!b.players[2].alive)});
-test('hacker contact counts only after success; post-contact hack reveals target role',()=>{let r=fixture(['mafia','hacker','police','doctor','mayor','medium']);assert(!g.countedMafia(r.players[1]));act(r,1,0);g.resolveNight(r);assert(g.countedMafia(r.players[1]));assert.equal(r.players[0].hackedNight,0);assert.equal(g.state(r,r.players[1]).me.allies[0].role,'mafia');r.phase='night';r.day=2;act(r,1,2);g.resolveNight(r);assert(r.players[1].inbox.some(x=>x.includes('경찰')));assert.equal(r.players[2].hackedNight,3);assert(r.players[2].inbox.some(x=>x.includes('해킹당했습니다')))});
-test('hack notification is private and next-night probability is 30 exactly once',()=>{let r=fixture(['mafia','hacker','police','doctor','mayor','medium']);act(r,1,2);g.resolveNight(r);assert.equal(r.phase,'nightResult');assert.equal(g.state(r,r.players[2]).me.nextChance,30);assert(!r.log.some(x=>x.includes('해킹')));r.phase='night';r.day=2;act(r,2,0);g.resolveNight(r);assert.deepEqual(r.seen,[50,30]);assert.equal(r.players[2].hackedNight,0);r.phase='night';r.day=3;act(r,2,0);g.resolveNight(r);assert.deepEqual(r.seen,[50,30,50])});
+test('hacker contact counts only after success; post-contact hack reveals target role',()=>{let r=fixture(['mafia','hacker','police','doctor','mayor','medium']);assert(!g.countedMafia(r.players[1]));act(r,1,0);g.resolveNight(r);assert(g.countedMafia(r.players[1]));assert.equal(r.players[0].hackedNight,0);assert.equal(g.state(r,r.players[1]).me.allies[0].role,'mafia');r.phase='night';r.day=2;act(r,1,2);g.resolveNight(r);assert(r.players[1].inbox.some(x=>x.includes('경찰')));assert.equal(r.players[2].hackedNight,0);assert(!r.players[2].inbox.some(x=>x.includes('해킹당했습니다')));g.tick(r,r.deadline);assert.equal(r.players[2].hackedNight,3);assert(r.players[2].inbox.some(x=>x.includes('해킹당했습니다')))});
+test('hack notification is private until dawn, and next-night probability is 30 exactly once',()=>{let r=fixture(['mafia','hacker','police','doctor','mayor','medium']);act(r,1,2);g.resolveNight(r);assert.equal(r.phase,'nightResult');assert.equal(g.state(r,r.players[2]).me.nextChance,50);assert.equal(g.state(r,r.players[2]).me.chance,50);assert(!r.players[2].effectNotices.length);assert(!r.log.some(x=>x.includes('해킹')));g.tick(r,r.deadline);assert.equal(r.day,2);assert.equal(g.state(r,r.players[2]).me.chance,30);assert.equal(g.state(r,r.players[2]).me.nextChance,30);g.nextNight(r,r.deadline);act(r,2,0);g.resolveNight(r);assert.deepEqual(r.seen,[50,30]);g.tick(r,r.deadline);assert.equal(r.players[2].hackedNight,0);g.nextNight(r,r.deadline);act(r,2,0);g.resolveNight(r);assert.deepEqual(r.seen,[50,30,50])});
 test('Mafia attack still kills hacker, but simultaneous successful contact is retained on both sides',()=>{let r=fixture(['mafia','hacker','police','doctor','mayor']);act(r,0,1);act(r,1,0);g.resolveNight(r);const [m,h]=r.players;assert(!h.alive);assert(h.contacted);assert.equal(m.contactNotices[0].id,h.contactNotices[0].id);assert.equal(m.contactNotices[0].partnerRole,'hacker');assert.equal(h.contactNotices[0].partnerRole,'mafia');assert(!g.endIfWin(r));});
 test('zombie remains dormant until lethal Mafia attack then can act',()=>{let r=fixture(['mafia','zombie','police','doctor','mayor','medium']);assert(!g.canAct(r.players[1]));act(r,0,1);g.resolveNight(r);assert(r.players[1].alive);assert(r.players[1].turned);assert(g.countedMafia(r.players[1]));assert(g.canAct(r.players[1]));r.phase='night';r.day=2;act(r,1,2);g.resolveNight(r);assert(!r.players[2].alive)});
-test('gatekeeper receives attack, treatment, hacking; original target stays safe',()=>{let r=fixture(['mafia','gate','police','doctor','hacker','mayor','medium']);act(r,0,2);act(r,1,2);act(r,3,2);act(r,4,2);g.resolveNight(r);assert(r.players[1].alive);assert(r.players[2].alive);assert.equal(r.players[1].hackedNight,2);assert.equal(r.players[2].hackedNight,0);let b=fixture(['mafia','gate','police','doctor','mayor']);act(b,0,2);act(b,1,2);g.resolveNight(b);assert(!b.players[1].alive);assert(b.players[2].alive)});
+test('gatekeeper receives attack, treatment, hacking; original target stays safe',()=>{let r=fixture(['mafia','gate','police','doctor','hacker','mayor','medium']);act(r,0,2);act(r,1,2);act(r,3,2);act(r,4,2);g.resolveNight(r);assert(r.players[1].alive);assert(r.players[2].alive);assert.equal(r.players[1].hackedNight,0);assert(!r.players[1].effectNotices.length);g.tick(r,r.deadline);assert.equal(r.players[1].hackedNight,2);assert.equal(r.players[2].hackedNight,0);assert(r.players[1].effectNotices.some(n=>n.kind==='hacked'));assert(r.players[1].effectNotices.some(n=>n.kind==='gate'&&n.effects.includes('해킹')));let b=fixture(['mafia','gate','police','doctor','mayor']);act(b,0,2);act(b,1,2);g.resolveNight(b);assert(!b.players[1].alive);assert(b.players[2].alive)});
 test('medium and cleric target dead players, resurrection limited to one attempt',()=>{let r=fixture(['mafia','medium','cleric','doctor','police','mayor']);r.players[4].alive=false;assert(g.targets(r,r.players[1]).includes(r.players[4]));act(r,1,4);act(r,2,4);g.resolveNight(r);assert(r.players[1].inbox.some(x=>x.includes('경찰')));assert(r.players[4].alive);assert(r.players[2].used);assert(!g.canAct(r.players[2]))});
 test('reporter discloses role, police gets private faction',()=>{let r=fixture(['mafia','reporter','police','doctor','mayor']);act(r,1,0);act(r,2,0);g.resolveNight(r);assert(!r.log.some(x=>x.includes('취재 결과')));assert(r.players[2].inbox.some(x=>x.includes('진영은 마피아')));assert(r.players[1].used);g.tick(r,r.deadline);assert(r.log.some(x=>x.includes('취재 결과')))});
 test('judgment toss hides result; mayor success rerolls exactly once and final result stays visible',()=>{
  let r=fixture(['mafia','mayor','doctor','police','medium'],[true,true,false]);r.phase='vote';for(let i of [0,1,2,4])r.votes.set(r.players[i].id,r.players[3].id);
- g.resolveVote(r,Date.now());const m=r.players[1],t=r.players[3];
+ g.resolveVote(r,Date.now());assert.equal(r.phase,'voteResult');g.tick(r,r.deadline);const m=r.players[1],t=r.players[3];
  assert.equal(r.phase,'judgment');assert.equal(r.judgment.stage,'initial');assert(t.alive);let v=g.state(r,m);assert.equal(v.judgment.death,null);assert.equal(v.judgment.initialDeath,null);assert(!v.me.canJudge);assert.throws(()=>g.mayor(r,m,true));
  g.tick(r,r.deadline);assert.equal(r.judgment.stage,'decision');assert(g.state(r,m).me.canJudge);assert(g.state(r,m).judgment.death);
  g.mayor(r,m,true,r.deadline-1000);assert.equal(r.judgment.stage,'mayor');assert(t.alive);assert(g.state(r,m).me.rollResult.success);assert.equal(g.state(r,t).judgment.death,null);assert.equal(g.state(r,t).judgment.rerollDeath,undefined);assert.throws(()=>g.mayor(r,m,true));assert.deepEqual(r.seen,[50,50,50]);
@@ -24,16 +24,16 @@ test('judgment toss hides result; mayor success rerolls exactly once and final r
  g.tick(r,r.deadline);assert.equal(r.judgment.stage,'final');assert.equal(g.state(r,t).judgment.death,false);assert(g.state(r,t).judgment.rerolled);assert(t.alive);
  g.tick(r,r.deadline);assert.equal(r.phase,'night');assert(t.alive);assert.deepEqual(r.seen,[50,50,50]);
 });
-test('mayor failure retains original outcome until final reveal',()=>{let r=fixture(['mafia','mayor','doctor','police','medium'],[true,false]);r.phase='vote';r.votes.set(r.players[0].id,r.players[3].id);g.resolveVote(r,Date.now());g.tick(r,r.deadline);g.mayor(r,r.players[1],true,r.deadline-1000);assert.equal(r.judgment.stage,'mayor');assert(r.players[3].alive);assert.equal(g.state(r,r.players[1]).me.rollResult.success,false);g.tick(r,r.deadline);assert.equal(r.judgment.stage,'final');assert(g.state(r,r.players[3]).judgment.death);assert(!r.judgment.rerolled);assert(r.players[3].alive);g.tick(r,r.deadline);assert(!r.players[3].alive);assert.deepEqual(r.seen,[50,50])});
+test('mayor failure retains original outcome until final reveal',()=>{let r=fixture(['mafia','mayor','doctor','police','medium'],[true,false]);r.phase='vote';r.votes.set(r.players[0].id,r.players[3].id);g.resolveVote(r,Date.now());assert.equal(r.phase,'voteResult');g.tick(r,r.deadline);g.tick(r,r.deadline);g.mayor(r,r.players[1],true,r.deadline-1000);assert.equal(r.judgment.stage,'mayor');assert(r.players[3].alive);assert.equal(g.state(r,r.players[1]).me.rollResult.success,false);g.tick(r,r.deadline);assert.equal(r.judgment.stage,'final');assert(g.state(r,r.players[3]).judgment.death);assert(!r.judgment.rerolled);assert(r.players[3].alive);g.tick(r,r.deadline);assert(!r.players[3].alive);assert.deepEqual(r.seen,[50,50])});
 test('successful mayor reroll can produce same result and mayor may decline or time out',()=>{
- for(const mode of ['same','decline','timeout']){const r=fixture(['mafia','mayor','doctor','police','medium'],[false,true,false]);r.phase='vote';r.votes.set(r.players[0].id,r.players[3].id);g.resolveVote(r,1000);g.tick(r,r.deadline);if(mode==='same'){g.mayor(r,r.players[1],true,r.deadline-1000);g.tick(r,r.deadline);g.tick(r,r.deadline);assert(r.judgment.rerolled);assert.deepEqual(r.seen,[50,50,50])}else if(mode==='decline'){g.mayor(r,r.players[1],false,r.deadline-1000);assert.deepEqual(r.seen,[50])}else{g.tick(r,r.deadline);assert.deepEqual(r.seen,[50])}assert.equal(r.judgment.stage,'final');assert.equal(r.judgment.death,false);g.tick(r,r.deadline);assert.equal(r.phase,'night');}
+ for(const mode of ['same','decline','timeout']){const r=fixture(['mafia','mayor','doctor','police','medium'],[false,true,false]);r.phase='vote';r.votes.set(r.players[0].id,r.players[3].id);g.resolveVote(r,1000);assert.equal(r.phase,'voteResult');g.tick(r,r.deadline);g.tick(r,r.deadline);if(mode==='same'){g.mayor(r,r.players[1],true,r.deadline-1000);g.tick(r,r.deadline);g.tick(r,r.deadline);assert(r.judgment.rerolled);assert.deepEqual(r.seen,[50,50,50])}else if(mode==='decline'){g.mayor(r,r.players[1],false,r.deadline-1000);assert.deepEqual(r.seen,[50])}else{g.tick(r,r.deadline);assert.deepEqual(r.seen,[50])}assert.equal(r.judgment.stage,'final');assert.equal(r.judgment.death,false);g.tick(r,r.deadline);assert.equal(r.phase,'night');}
 });
-test('tie skips judgment and timeout advances phases without actions',()=>{let r=fixture(['mafia','mayor','doctor','police','medium']);r.phase='vote';r.votes.set(r.players[0].id,r.players[1].id);r.votes.set(r.players[1].id,r.players[0].id);g.resolveVote(r,Date.now());assert.equal(r.phase,'night');g.tick(r,r.deadline);assert.equal(r.phase,'nightResult');g.tick(r,r.deadline);assert.equal(r.phase,'day');assert.equal(r.day,2)});
+test('tie skips judgment and timeout advances phases without actions',()=>{let r=fixture(['mafia','mayor','doctor','police','medium']);r.phase='vote';r.votes.set(r.players[0].id,r.players[1].id);r.votes.set(r.players[1].id,r.players[0].id);g.resolveVote(r,Date.now());assert.equal(r.phase,'voteResult');g.tick(r,r.deadline);assert.equal(r.phase,'night');g.tick(r,r.deadline);assert.equal(r.phase,'nightResult');g.tick(r,r.deadline);assert.equal(r.phase,'day');assert.equal(r.day,2)});
 test('victory counts contacted hacker and converted zombie only',()=>{let r=fixture(['mafia','hacker','zombie','doctor','mayor']);assert(!g.endIfWin(r));r.players[1].contacted=true;r.players[2].turned=true;assert(g.endIfWin(r));assert.equal(r.winner,'마피아');let b=fixture(['mafia','hacker','zombie','doctor','mayor']);b.players[0].alive=false;assert(g.endIfWin(b));assert.equal(b.winner,'시민')});
 test('oversized role pool randomly assigns exactly player count, Mafia guaranteed, unique roles',()=>{let r=g.newRoom('POOL01','host');for(let i=1;i<5;i++)g.join(r,'p'+i);r.roles=[...g.ORDER];const original=r.roles.slice();const sets=new Set();for(let i=0;i<64;i++){r.phase='lobby';g.start(r);const assigned=r.players.map(p=>p.role);assert.equal(assigned.length,5);assert.equal(new Set(assigned).size,5);assert(assigned.includes('mafia'));assert(assigned.every(k=>original.includes(k)));assert.deepEqual(r.roles,original);sets.add([...assigned].sort().join(','))}assert(sets.size>1,'candidate subsets should vary');assert.equal(g.state(r,r.players[0]).players.filter(p=>p.role!==undefined).length,0)});
 test('candidate pool stays selected when another player joins, invalid pools rejected',()=>{let r=g.newRoom('POOL02','host');for(let i=1;i<5;i++)g.join(r,'p'+i);r.roles=g.ORDER.slice(0,8);const chosen=r.roles.slice();g.join(r,'guest');assert.deepEqual(r.roles,chosen);g.validateRoles(r.roles,6);assert.throws(()=>g.validateRoles(g.ORDER.slice(0,5),6));assert.throws(()=>g.validateRoles(['mafia','police','police','doctor','hacker','mayor'],5));assert.throws(()=>g.validateRoles(g.ORDER.filter(k=>k!=='mafia'),5));assert.throws(()=>g.validateRoles(['mafia','police','doctor','hacker','toString'],5))});
 test('four players can start, three players cannot',()=>{let r=g.newRoom('FOUR','host');g.join(r,'p1');g.join(r,'p2');assert.throws(()=>g.start(r),/최소 4명/);g.join(r,'p3');r.roles=[...g.ORDER];g.start(r);assert.equal(r.phase,'day');assert.equal(r.players.length,4);assert.equal(new Set(r.players.map(p=>p.role)).size,4);assert.equal(r.players.filter(p=>p.role==='mafia').length,1)});
-test('judgment remains visible briefly when no mayor is present before finalizing',()=>{let r=fixture(['mafia','doctor','police','medium'],[true]);r.phase='vote';r.votes.set(r.players[0].id,r.players[2].id);let now=Date.now();g.resolveVote(r,now);assert.equal(r.phase,'judgment');assert.equal(r.judgment.stage,'initial');assert.equal(g.state(r,r.players[2]).judgment.death,null);assert(r.players[2].alive);g.tick(r,r.deadline);assert.equal(r.judgment.stage,'final');assert(g.state(r,r.players[2]).judgment.death);assert(r.players[2].alive);g.tick(r,r.deadline);assert(!r.players[2].alive);assert.equal(r.phase,'night')});
+test('judgment remains visible briefly when no mayor is present before finalizing',()=>{let r=fixture(['mafia','doctor','police','medium'],[true]);r.phase='vote';r.votes.set(r.players[0].id,r.players[2].id);let now=Date.now();g.resolveVote(r,now);assert.equal(r.phase,'voteResult');g.tick(r,r.deadline);assert.equal(r.phase,'judgment');assert.equal(r.judgment.stage,'initial');assert.equal(g.state(r,r.players[2]).judgment.death,null);assert(r.players[2].alive);g.tick(r,r.deadline);assert.equal(r.judgment.stage,'final');assert(g.state(r,r.players[2]).judgment.death);assert(r.players[2].alive);g.tick(r,r.deadline);assert(!r.players[2].alive);assert.equal(r.phase,'night')});
 
 test('night roll unlocks target selection privately and resolution does not reroll',()=>{const r=fixture(['mafia','police','doctor','mayor'],[true,false]);const [m,p,d]=r.players;let v=g.state(r,m).me;assert(v.canRoll);assert(!v.canNight);assert.deepEqual(v.targets,[]);assert.throws(()=>g.submitNight(r,m,p.id),/먼저 능력 판정/);g.rollNight(r,m);v=g.state(r,m).me;assert(v.canNight&&v.nightRoll.success);assert(v.targets.includes(p.id));assert.equal(g.state(r,p).me.rollResult,null);assert(!g.state(r,p).players.some(x=>x.rollResult));assert.throws(()=>g.rollNight(r,m));g.submitNight(r,m,p.id);assert.throws(()=>g.submitNight(r,m,d.id));g.rollNight(r,p);v=g.state(r,p).me;assert.equal(v.nightRoll.success,false);assert(!v.canNight&&!v.canRoll&&v.submitted);assert.throws(()=>g.submitNight(r,p,m.id));g.submitNight(r,d,null);assert.equal(r.phase,'nightResult');assert(!p.alive);assert.deepEqual(r.seen,[50,50]);assert.equal(g.state(r,p).me.rollResult.success,false)});
 test('no dead target means no roll; reporter retains its ability after failed roll',()=>{const r=fixture(['mafia','cleric','reporter','doctor','mayor'],[false]);const [m,c,p,d]=r.players;assert(!g.state(r,c).me.canRoll);assert.throws(()=>g.rollNight(r,c));g.rollNight(r,p);g.submitNight(r,m,null);g.submitNight(r,d,null);assert.equal(r.phase,'nightResult');assert(!p.used);assert(!c.used);assert.deepEqual(r.seen,[50]);});
@@ -60,7 +60,7 @@ test('failed and redirected contact never generate contact success notifications
  const a=fixture(['mafia','hacker','police','doctor','mayor'],[false]);
  act(a,1,0);g.resolveNight(a);assert(a.players.every(p=>p.contactNotices.length===0));
  const c=fixture(['mafia','hacker','gate','doctor','mayor']);
- act(c,1,0);act(c,2,0);g.resolveNight(c);assert(c.players.every(p=>p.contactNotices.length===0));assert.equal(c.players[2].hackedNight,2);
+ act(c,1,0);act(c,2,0);g.resolveNight(c);assert(c.players.every(p=>p.contactNotices.length===0));g.tick(c,c.deadline);assert.equal(c.players[2].hackedNight,2);
 });
 
 test('zombie conversion notifies only the zombie and its Mafia attacker',()=>{
@@ -181,10 +181,10 @@ test('night death and cleric resurrection are hidden on every player view until 
  assert.equal(h.effectNotices.length,0);assert(h.inbox.some(x=>x.includes('부활했습니다')));
  for(const q of r.players.filter(q=>q!==p))assert(!g.state(r,q).me.effectNotices.some(x=>x.id===p.effectNotices.at(-1).id));
 });
-test('hacking victim and contacted hacker get private structured results during the same night',()=>{
+test('contacted hacker gets night information but victim receives private notice only at dawn',()=>{
  const r=fixture(['mafia','hacker','police','doctor','mayor','medium']);
  const [m,h,p,d]=r.players;h.contacted=true;act(r,1,2);g.resolveNight(r);
- const hn=g.state(r,h).me.effectNotices[0],pn=g.state(r,p).me.effectNotices[0];
+ const hn=g.state(r,h).me.effectNotices[0];assert(!g.state(r,p).me.effectNotices.length);assert.equal(g.state(r,p).me.nextChance,50);g.tick(r,r.deadline);const pn=g.state(r,p).me.effectNotices[0];
  assert.deepEqual(hn,{id:hn.id,day:1,kind:'hackRole',targetName:p.name,targetRole:'police'});
  assert.deepEqual(pn,{id:pn.id,day:1,kind:'hacked',chance:30,affectedNight:2});
  assert.equal(g.state(r,p).me.nextChance,30);
@@ -194,10 +194,10 @@ test('doctor and mad doctor and guard receive actual private effect categories w
  const a=fixture(['mafia','doctor','gate','police','mad','mayor','medium']);
  const [m,d,gp,p,mad]=a.players;act(a,0,3);act(a,1,3);act(a,2,3);act(a,4,3);g.resolveNight(a);
  assert(gp.alive&&p.alive);assert.equal(d.effectNotices[0].kind,'doctor');assert.equal(d.effectNotices[0].saved,true);
- assert.equal(mad.effectNotices[0].outcome,'saved');assert.deepEqual(gp.effectNotices[0].effects.sort(),['공격','치료'].sort());
+ assert.deepEqual(mad.effectNotices[0],{id:mad.effectNotices[0].id,day:1,kind:'mad'});assert(!mad.inbox.some(x=>/살렸|치명적|살해/.test(x)));assert.deepEqual(gp.effectNotices[0].effects.sort(),['공격','치료'].sort());
  assert.equal(gp.effectNotices[0].targetName,p.name);assert(!('actor' in gp.effectNotices[0]));
  assert(!p.effectNotices.length&&!m.effectNotices.length);
- const b=fixture(['mafia','doctor','mad','police','mayor','medium']);act(b,1,3);act(b,2,4);g.resolveNight(b);assert.equal(b.players[1].effectNotices[0].saved,false);assert.equal(b.players[2].effectNotices[0].outcome,'killed');
+ const b=fixture(['mafia','doctor','mad','police','mayor','medium']);act(b,1,3);act(b,2,4);g.resolveNight(b);assert.equal(b.players[1].effectNotices[0].saved,false);assert.deepEqual(b.players[2].effectNotices[0],{id:b.players[2].effectNotices[0].id,day:1,kind:'mad'});assert(!b.players[2].inbox.some(x=>/살렸|치명적|살해/.test(x)));assert(!b.players[4].effectNotices.length);g.tick(b,b.deadline);assert.deepEqual(b.players[4].effectNotices[0],{id:b.players[4].effectNotices[0].id,day:1,kind:'death',cause:'night'});
  const c=fixture(['mafia','gate','doctor','police','mayor']);act(c,1,3);g.resolveNight(c);assert.deepEqual(c.players[1].effectNotices[0].effects,[]);
 });
 test('zombie conversion stays secret in the morning report; game end reveals all roles and stable result ID',()=>{
@@ -208,7 +208,7 @@ test('zombie conversion stays secret in the morning report; game end reveals all
  g.reset(b);assert.equal(b.resultId,null);assert.equal(b.morningReport,null);assert(b.players.every(p=>p.effectNotices.length===0));
 });
 test('judgment death gets a private death notice only when the verdict is finalized',()=>{
- const r=fixture(['mafia','doctor','police','medium'],[true]);r.phase='vote';r.votes.set(r.players[0].id,r.players[2].id);g.resolveVote(r,1000);
+ const r=fixture(['mafia','doctor','police','medium'],[true]);r.phase='vote';r.votes.set(r.players[0].id,r.players[2].id);g.resolveVote(r,1000);assert.equal(r.phase,'voteResult');g.tick(r,r.deadline);
  g.tick(r,r.deadline);assert.equal(r.judgment.stage,'final');assert.equal(r.players[2].effectNotices.length,0);
  g.tick(r,r.deadline);assert.equal(r.players[2].effectNotices[0].kind,'death');assert.equal(r.players[2].effectNotices[0].cause,'judgment');
 });
@@ -263,15 +263,15 @@ test('night information and hacking remain available before dawn even if the act
    assert(p.contacted);assert.equal(myNotice.id,mafiaNotice.id);assert.equal(mafiaNotice.partnerName,p.name);
    for(const q of r.players.filter(q=>q!==p&&q!==m))assert(!JSON.stringify(g.state(r,q)).includes(myNotice.id));
   }else{
-   assert.equal(t.hackedNight,2);assert.equal(g.state(r,t).me.nextChance,30);assert(g.state(r,p).me.effectNotices.some(n=>n.kind==='hackRole'));
+   assert.equal(t.hackedNight,0);assert.equal(g.state(r,t).me.nextChance,50);assert(g.state(r,p).me.effectNotices.some(n=>n.kind==='hackRole'));
   }
-  g.tick(r,r.deadline);assert.equal(g.state(r,p).me.alive,false);assert.equal(p.effectNotices.at(-1).kind,'death');assert(!p.effectNotices.at(-1).abilityCancelled);
+  g.tick(r,r.deadline);if(role==='hacker'&&target!==0){assert.equal(t.hackedNight,2);assert.equal(g.state(r,t).me.nextChance,30);}assert.equal(g.state(r,p).me.alive,false);assert.equal(p.effectNotices.at(-1).kind,'death');assert(!p.effectNotices.at(-1).abilityCancelled);
  }
 });
 test('hacking still works when the mad doctor kills the hacker',()=>{
  const r=fixture(['mafia','hacker','mad','police','doctor','mayor']);
  act(r,1,3);act(r,2,1);g.resolveNight(r);
- assert(!r.players[1].alive);assert.equal(r.players[3].hackedNight,2);
+ assert(!r.players[1].alive);assert.equal(r.players[3].hackedNight,0);g.tick(r,r.deadline);assert.equal(r.players[3].hackedNight,2);
  assert.equal(g.state(r,r.players[3]).me.nextChance,30);
 });
 test('a doctor dying during the night still saves another attacked player',()=>{
@@ -319,7 +319,7 @@ test('every living player can extend or shorten daytime once, and all views see 
  assert(r.log.some(x=>x.includes(d.name+'님이 토론 시간을 10초 단축')));
  g.tick(r,r.deadline-1);assert.equal(r.phase,'day');g.tick(r,r.deadline);assert.equal(r.phase,'vote');
  assert.throws(()=>g.adjustTime(r,last,'extend',r.deadline-1000),/조정할 수 없습니다/);
- g.resolveVote(r,r.deadline);assert.equal(r.phase,'night');g.resolveNight(r,r.deadline);g.tick(r,r.deadline);
+ g.resolveVote(r,r.deadline);assert.equal(r.phase,'voteResult');g.tick(r,r.deadline);assert.equal(r.phase,'night');g.resolveNight(r,r.deadline);g.tick(r,r.deadline);
  assert.equal(r.phase,'day');assert(g.state(r,p,r.deadline-1000).me.timeAdjustment.canExtend);
 });
 test('time reduction never creates a deadline less than five seconds away; expired phases cannot be adjusted',()=>{
@@ -331,4 +331,30 @@ test('time reduction never creates a deadline less than five seconds away; expir
  assert(!g.state(r,d,10000).me.timeAdjustment.used);
  assert.throws(()=>g.adjustTime(r,m,'extend',15000),/조정할 수 없습니다/);
  g.adjustTime(r,d,'extend',14000);assert.equal(r.deadline,25000);
+});
+
+test('vote report is anonymous, shared by every viewer and has a dedicated five-second reveal',()=>{
+ for(const kind of ['winner','tie','none']){
+  const r=fixture(['mafia','police','doctor','mayor','medium']);r.phase='vote';const [m,p,d,y,t]=r.players;
+  if(kind==='winner'){g.vote(r,m,p.id,1000);g.vote(r,d,p.id,1000);g.vote(r,y,t.id,1000);}
+  if(kind==='tie'){g.vote(r,m,p.id,1000);g.vote(r,p,m.id,1000);}
+  g.vote(r,t,null,1000);g.resolveVote(r,1000);
+  assert.equal(r.phase,'voteResult');assert.equal(r.deadline,6000);assert.equal(r.judgment,null);assert.deepEqual(r.seen,[]);
+  const report=g.state(r,m,1000).voteReport;assert.equal(report.kind,kind);assert.equal(report.abstentions,1);
+  assert.equal(report.unsubmitted,kind==='winner'?1:kind==='tie'?2:4);
+  for(const q of r.players){const v=g.state(r,q,1000);assert.deepEqual(v.voteReport,report);assert(!v.me.canVote&&!v.me.canRoll&&!v.me.canJudge);}
+  assert(report.counts.every(row=>Object.keys(row).sort().join(',')==='id,n,name'));
+  if(kind==='winner')assert.deepEqual(report.top,[{id:p.id,name:p.name,n:2}]);
+  else if(kind==='tie')assert.deepEqual(report.top.map(x=>x.name).sort(),[m.name,p.name].sort());
+  else assert.deepEqual(report.top,[]);
+  g.tick(r,5999);assert.equal(r.phase,'voteResult');g.tick(r,6000);
+  assert.equal(r.phase,kind==='winner'?'judgment':'night');assert.equal(r.seen.length,kind==='winner'?1:0);
+ }
+});
+test('repeated hacks do not reveal the new attack during the affected night',()=>{
+ const r=fixture(['mafia','hacker','police','doctor','mayor','medium']);const p=r.players[2];
+ act(r,1,2);g.resolveNight(r);g.tick(r,r.deadline);g.nextNight(r,r.deadline);
+ act(r,1,2);act(r,2,0);g.resolveNight(r);
+ let v=g.state(r,p);assert.equal(v.me.nightRoll.chance,30);assert.equal(v.me.effectNotices.filter(n=>n.kind==='hacked').length,1);assert.equal(v.me.nextChance,50);
+ g.tick(r,r.deadline);v=g.state(r,p);assert.equal(v.me.chance,30);assert.equal(v.me.effectNotices.filter(n=>n.kind==='hacked').length,2);
 });

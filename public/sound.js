@@ -1,7 +1,7 @@
 'use strict';
 /* Original, generated sound palette. No external audio, recordings or dependencies. */
 (function(){
- let ctx=null,master=null,enabled=false,musicTimer=null,step=0,mode='day',epoch=0,resuming=null;
+ let ctx=null,master=null,enabled=false,musicTimer=null,step=0,mode='day',epoch=0,resuming=null,coinBuffer=null;
  const active=new Set();
  try{enabled=localStorage.getItem('mafia-audio')==='on'}catch{}
  const patterns={
@@ -11,9 +11,7 @@
   judgment:[[196,0,.84,.12,'triangle'],[293.66,.18,.72,.075,'sine'],[391.99,.25,.85,.045]],
   night:[[293.66,0,.62,.08],[196,.15,.78,.075],[130.81,.31,.95,.065]],
   nightEnd:[[196,0,.45,.045],[293.66,.20,.60,.045]],
-  toss:[[840,0,.10,.085,'triangle',450],[1120,.23,.09,.070,'triangle',550],[980,.53,.10,.07,'triangle',430],[680,.83,.13,.08,'triangle',260],[290,1.18,.16,.065,'triangle',150]],
   mayor:[[261.63,0,.48,.085,'triangle'],[329.63,.17,.42,.075],[392,.30,.55,.06,'triangle']],
-  reroll:[[520,0,.14,.08,'triangle'],[940,.16,.13,.09,'triangle',410],[1200,.42,.10,.075,'triangle',530],[770,.72,.14,.07,'triangle',290],[350,1.10,.18,.07,'triangle',160]],
   success:[[493.88,0,.24,.1,'triangle'],[622.25,.13,.28,.095,'triangle'],[739.99,.26,.48,.075,'triangle']],
   fail:[[330,0,.25,.09,'triangle'],[246.94,.16,.55,.07,'triangle']],
   verdictAlive:[[392,0,.42,.09,'triangle'],[523.25,.12,.5,.08],[659.25,.24,.75,.09,'triangle']],
@@ -35,7 +33,7 @@
   if(!enabled)return false;
   try{
    if(!ctx){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return false;ctx=new Audio();master=ctx.createGain();master.connect(ctx.destination)}
-   master.gain.value=.36;resume();
+   master.gain.value=.82;resume();
    if(!musicTimer){musicTimer=setInterval(ambience,4300);if(ctx.state==='running')ambience()}
    return true;
   }catch{return false}
@@ -47,6 +45,32 @@
   g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(volume,at+Math.min(.022,len*.3));g.gain.exponentialRampToValueAtTime(.0001,at+len);o.connect(g);g.connect(master);
   active.add(o);o.onended=()=>{active.delete(o);o.disconnect();g.disconnect()};o.start(at);o.stop(at+len+.025);
  }
+ // A short metallic flick, air flutter, then progressively closer, quieter impacts.
+ // Inharmonic resonant modes plus a tiny high-frequency strike approximate a coin, not musical notes.
+ function makeCoinBuffer(){
+  const rate=ctx.sampleRate||44100,duration=1.48,buf=ctx.createBuffer(1,Math.ceil(rate*duration),rate),out=buf.getChannelData(0);
+  let seed=83455;const noise=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2147483648-1};
+  function impact(at,amp,pitch,decay){
+   const start=Math.floor(at*rate),length=Math.min(out.length-start,Math.ceil(rate*decay*5));
+   let prev=0;
+   for(let i=0;i<length;i++){
+    const t=i/rate,attack=Math.min(1,t/.0012),n=noise(),click=(n-prev)*Math.exp(-t/.0037)*.34;prev=n;
+    const ring=.48*Math.sin(2*Math.PI*2179*pitch*t)*Math.exp(-t/decay)+.28*Math.sin(2*Math.PI*3617*pitch*t)*Math.exp(-t/(decay*.58))+.16*Math.sin(2*Math.PI*5399*pitch*t)*Math.exp(-t/(decay*.31))+.13*Math.sin(2*Math.PI*1123*pitch*t)*Math.exp(-t/(decay*.48));
+    out[start+i]+=amp*(ring*attack+click);
+   }
+  }
+  impact(.012,.62,1.09,.036);
+  // Quiet swish as the coin flips in the air.
+  let prev=0;for(let i=Math.floor(.10*rate);i<Math.floor(.67*rate);i++){const t=i/rate-.10,n=noise();out[i]+=(n-prev)*.009*Math.sin(Math.PI*t/.57)**2*(.6+.4*Math.sin(2*Math.PI*17*t));prev=n}
+  impact(.78,.9,.94,.075);impact(.98,.66,1.03,.060);impact(1.115,.48,1.09,.048);impact(1.203,.33,.97,.038);impact(1.261,.24,1.04,.032);impact(1.300,.15,.91,.027);
+  let peak=0;for(const x of out)peak=Math.max(peak,Math.abs(x));if(peak>0)for(let i=0;i<out.length;i++)out[i]*=.67/peak;
+  return buf;
+ }
+ function coinSound(){
+  if(!coinBuffer)coinBuffer=makeCoinBuffer();
+  const source=ctx.createBufferSource();source.buffer=coinBuffer;source.connect(master);active.add(source);
+  source.onended=()=>{active.delete(source);source.disconnect()};source.start(ctx.currentTime);
+ }
  function ambience(){
   if(!enabled||document.hidden||mode==='ended')return;
   const notes=mode==='night'?[146.83,174.61,196,130.81,164.81,110]:mode==='judgment'?[130.81,155.56,196,130.81]:mode==='vote'?[196,293.66,220,261.63]:[196,246.94,293.66,329.63,220,261.63];
@@ -55,7 +79,7 @@
  }
  function play(name){
   if(!enabled||document.hidden||!start())return;
-  const current=epoch,emit=()=>{if(current!==epoch||!enabled||document.hidden||ctx.state!=='running')return;for(const note of patterns[name]||patterns.click)tone(...note)};
+  const current=epoch,emit=()=>{if(current!==epoch||!enabled||document.hidden||ctx.state!=='running')return;if(name==='toss'||name==='reroll')coinSound();else for(const note of patterns[name]||patterns.click)tone(...note)};
   if(ctx.state==='running')emit();else resume().then(emit);
  }
  function stopNotes(){

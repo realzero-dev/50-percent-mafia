@@ -7,10 +7,10 @@ test('all 11 roles can be selected; exactly one human and no duplicate roles',()
 test('practice validation and restart maintain selected role and new game state',()=>{assert.throws(()=>practice.create('BOT001','human',3,null));assert.throws(()=>practice.create('BOT001','human',12,null));assert.throws(()=>practice.create('BOT001','human',4,'invalid'));const r=practice.create('BOT001','AI 1',6,'hacker',1000);assert.equal(new Set(r.players.map(p=>p.name)).size,6);r.players[0].alive=false;r.players[0].contacted=true;r.players[0].used=true;r.day=3;practice.restart(r,20000);assert(r.players[0].alive);assert(!r.players[0].contacted&&!r.players[0].used);assert.equal(r.players[0].role,'hacker');assert.equal(r.day,1);assert.equal(r.phase,'day');});
 test('bots talk, vote and use abilities without submitting the human action',()=>{
  let now=1000;const r=practice.create('BOT001','human',6,'police',now,()=>false);const human=r.players[0];
- function pulse(n){for(let i=0;i<n;i++){now+=600;if(r.phase==='judgment')g.tick(r,now);practice.tick(r,now)}}
+ function pulse(n){for(let i=0;i<n;i++){now+=600;if(['voteResult','judgment'].includes(r.phase))g.tick(r,now);practice.tick(r,now)}}
  pulse(10);assert(r.chat.length>0);assert(r.chat.every(c=>c.name!=='human'));
  g.beginVote(r,now);pulse(16);assert.equal(r.phase,'vote');assert.equal(r.votes.size,5);assert(!r.votes.has(human.id));g.vote(r,human,null,now);
- for(let i=0;i<80&&r.phase==='judgment';i++)pulse(1);
+ for(let i=0;i<80&&['voteResult','judgment'].includes(r.phase);i++)pulse(1);
  assert.equal(r.phase,'night');pulse(30);assert.equal(r.phase,'night');assert(g.state(r,human,now).me.canRoll);assert(!r.nightRolls.has(human.id));assert(!r.actions.has(human.id));assert(r.nightRolls.size>=1);
  g.rollNight(r,human,now);assert.equal(r.phase,'nightResult');assert.equal(g.state(r,human,now).me.rollResult.success,false);
 });

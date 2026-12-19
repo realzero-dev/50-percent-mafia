@@ -14,7 +14,7 @@ test('mayor announcement appears for both attempts and actual rerolls only, with
  r.phase='vote';r.day=1;
  r.votes.set(mayor.id,target.id);r.votes.set(other.id,target.id);
  // Advance the real public state machine, using a deterministic roll.
- g.tick(Object.assign(r,{deadline:1000}),1000);
+ g.tick(Object.assign(r,{deadline:1000}),1000);assert.equal(r.phase,'voteResult');g.tick(r,r.deadline);
  assert.equal(r.judgment.stage,'initial');assert.equal(mayorNotice(g.state(r,other).judgment),null);
  g.tick(r,r.deadline);assert.equal(r.judgment.stage,'decision');
  g.mayor(r,mayor,true,r.deadline-5000);
@@ -32,7 +32,7 @@ test('failed mayor ability does not announce a reroll',()=>{
  const r=g.newRoom('B','m',1000,()=>false);const mayor=r.players[0],target=g.join(r,'target'),other=g.join(r,'other'),fourth=g.join(r,'fourth');
  mayor.role='mayor';target.role='doctor';other.role='mafia';fourth.role='police';
  r.phase='vote';r.day=1;r.votes.set(mayor.id,target.id);
- r.deadline=1000;g.tick(r,1000);g.tick(r,r.deadline);g.mayor(r,mayor,true,r.deadline-5000);
+ r.deadline=1000;g.tick(r,1000);g.tick(r,r.deadline);g.tick(r,r.deadline);g.mayor(r,mayor,true,r.deadline-5000);
  assert.equal(mayorNotice(g.state(r,other).judgment).theme,'attempt');
  g.tick(r,r.deadline);assert.equal(r.judgment.stage,'final');assert.equal(mayorNotice(g.state(r,other).judgment),null);
 });
