@@ -665,3 +665,47 @@ body:has(#game[data-chat-keyboard="true"]:not([hidden])) main{height:var(--chat-
 #game .vote-announcement:not([hidden]){animation:mayor-enter .25s ease-out both}
 @media(orientation:landscape) and (max-height:620px){#game .vote-announcement{top:20%;padding:10px 20px;max-width:calc(100% - 24px);border-radius:9px}#game .vote-announcement strong{font-size:clamp(15px,2.5vw,19px)}}
 @media(prefers-reduced-motion:reduce){#game .vote-announcement:not([hidden]){animation:none}}
+
+/* Post-game timeline. Keep controls outside the scrollable record in short landscape viewports. */
+.result-actions{display:flex;gap:8px;flex-shrink:0;margin-top:6px}
+.result-actions button{flex:1;min-width:0}
+.replay-dialog{width:min(850px,calc(100vw - 24px));background:#1d2c24;border:1px solid #85937d;color:#f6eddb;border-radius:14px;padding:16px;box-sizing:border-box}
+.replay-dialog::backdrop{background:#091410d6}
+dialog[open]>.replay-card{display:flex;flex-direction:column;min-height:0;overflow:hidden;gap:10px}
+.replay-header,.replay-nav{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-shrink:0}
+.replay-header h2{margin:0;font-size:23px;color:#f1d49e}
+.replay-header button{font-size:12px;white-space:nowrap}
+.replay-nav select{flex:1;text-align:center;font-weight:750;max-width:300px}
+.replay-nav button{min-width:86px}
+#replayContent{overflow:auto;min-height:0;scrollbar-gutter:stable;padding-right:4px}
+.replay-section{background:#24382d;border:1px solid #61766380;border-radius:9px;padding:11px;margin:0 0 9px}
+.replay-section h3{font-size:13px;margin:0 0 7px;color:#d6c9a7;font-weight:800}
+.replay-headline{font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.replay-section p{margin:5px 0;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.replay-votes{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}
+.replay-votes span{border:1px solid #87917b55;padding:3px 7px;border-radius:5px;font-size:12px;overflow-wrap:anywhere}
+.replay-votes .replay-top{background:#55482f;color:#ffdfa3;border-color:#c6a466}
+.replay-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.replay-action{min-width:0;background:#172a22;border:1px solid #687b655e;padding:9px;border-radius:7px}
+.replay-action-header{display:flex;gap:5px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.replay-action-header strong{font-size:13px;overflow-wrap:anywhere}
+.replay-pill{font-size:11px;font-weight:800;border-radius:4px;padding:2px 6px;white-space:nowrap;background:#435349;color:#e5e8db}
+.replay-pill.success{color:#b5e5ba;background:#31543a}
+.replay-pill.failed,.replay-pill.cancelled{color:#ffd0bd;background:#5a392e}
+.replay-target{color:#ceceb8;font-size:12px;margin-top:6px;overflow-wrap:anywhere}
+.replay-outcome{font-weight:650;color:#f6e8ca}
+.replay-caution{font-size:11px;color:#f1b59a}
+.replay-empty{padding:5px 9px}
+@media(max-width:480px) and (orientation:portrait){.replay-actions{grid-template-columns:1fr}}
+@media(orientation:landscape) and (max-height:620px){
+ .replay-dialog{padding:8px}
+ dialog[open]>.replay-card{gap:5px}
+ .replay-header h2{font-size:18px}
+ .replay-nav button,.replay-nav select,.replay-header button{min-height:31px;padding:4px 10px;font-size:12px}
+ .replay-section{padding:6px;margin-bottom:5px}
+ .replay-action{padding:6px}
+ .replay-section h3{font-size:11px;margin-bottom:4px}
+ .replay-headline{font-size:14px}
+ .replay-section p,.replay-action-header strong{font-size:12px;margin:3px 0}
+ .result-actions button{min-height:34px;font-size:12px;margin-top:3px}
+}

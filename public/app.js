@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);let roles={},session=null,s=null,selection=null,phaseKey='',settingsKey='',busy=false,polling=false,toastTimer,serverOffset=0,lastInbox=0,roleSeen=false,rollSeen=null,actionEpoch=0,world=null,judgmentKey='',rollTimer=null,rollCloseTimer=null,rollAnimating=false,contactSeen=new Set(),activeContact=null,newspaperSeen=null,activeNewspaperKey=null,investigationSeen=new Set(),activeInvestigationKey=null,extraNoticeSeen=new Set(),activeMorningKey=null,activeEffectKey=null,activeResultKey=null;
-let voteAnnouncementKey=null,voteAnnouncementTimer=null,phaseTimer=null,mayorAnnouncementTimer=null,clockKey='',clockSpan=1,actionsKey='',initializing=false,initialized=false,retryTimer=null,retryCount=0;const logCache=new WeakMap(),presentation=window.MafiaPresentation,countdown=presentation.createCountdown();let chatUI=null;
+let replayIndex=0,voteAnnouncementKey=null,voteAnnouncementTimer=null,phaseTimer=null,mayorAnnouncementTimer=null,clockKey='',clockSpan=1,actionsKey='',initializing=false,initialized=false,retryTimer=null,retryCount=0;const logCache=new WeakMap(),presentation=window.MafiaPresentation,countdown=presentation.createCountdown();let chatUI=null;
 try{const saved=sessionStorage.getItem('mafia-contact-seen');if(saved){if(saved.startsWith('[')){for(const key of JSON.parse(saved))contactSeen.add(key)}else contactSeen.add(saved)}}catch{}
 try{newspaperSeen=sessionStorage.getItem('mafia-newspaper-seen')}catch{}
 try{for(const key of JSON.parse(sessionStorage.getItem('mafia-investigation-seen')||'[]'))investigationSeen.add(key)}catch{}
@@ -24,7 +24,7 @@ function renderSettings(){const k=s.roles.join(',')+':'+JSON.stringify(s.setting
 function countChoices(){const n=$('roleChoices').querySelectorAll(':checked').length;$('selectionCount').textContent=`후보 ${n}개 · 참가 ${s.players.length}명`;$('start').disabled=s.players.length<4||n<s.players.length;$('poolHint').textContent=n<s.players.length?`직업 후보를 ${s.players.length-n}개 더 선택하세요.`:n>s.players.length?`마피아 포함 ${s.players.length}개 직업을 무작위로 뽑습니다.`:'선택한 직업을 무작위로 배정합니다.';}
 function saveSettings(){const chosen=[...$('roleChoices').querySelectorAll(':checked')].map(i=>i.value);if(chosen.length<s.players.length){toast('참가자 수 이상으로 직업 후보를 선택하세요.');return false}const vals=Object.fromEntries(['day','vote','night','judgment'].map(k=>[k,Number($('settingsForm').elements[k].value)]));return action('settings',{roles:chosen,settings:vals})}
 function renderActions(){const sig=JSON.stringify([s.phase,s.me.id,s.me.role,s.me.alive,s.me.canRoll,s.me.canNight,s.me.canVote,s.me.canJudge,s.me.submitted,s.me.chance,s.me.nightRoll,s.me.targets,s.judgment,s.host,s.winner,s.me.team,selection,s.players.map(p=>[p.id,p.name,p.alive])]);if(actionsKey===sig)return;actionsKey=sig;const box=$('actionArea');box.replaceChildren();const b=(label,fn,cls='')=>{let e=el('button',label,cls);e.type='button';e.onclick=fn;return e};const hint=t=>box.append(el('p',t,'hint'));$('actionTitle').textContent='행동';if(s.phase==='lobby'){hint(s.me.id===s.host?'직업과 시간을 설정하고 시작하세요.':'방장이 게임을 시작할 때까지 기다려 주세요.');return}
-if(s.phase==='ended'){const win=s.me.team===s.winner;box.append(el('div',win?'당신의 진영이 승리했습니다.':'당신의 진영이 패배했습니다.',`result ${win?'good':'danger'}`));box.append(b('게임 결과 다시 보기',()=>showGameResult(true),'ghost full'));if(s.host===s.me.id)box.append(b(s.practice?'같은 설정으로 다시 연습':'대기실로 돌아가기',()=>action('reset'),'primary'));if(s.practice)box.append(b('직업·인원 변경',async()=>{if(await action('leave')){closeSession();openPractice()}},'ghost full'));return}
+if(s.phase==='ended'){const win=s.me.team===s.winner;box.append(el('div',win?'당신의 진영이 승리했습니다.':'당신의 진영이 패배했습니다.',`result ${win?'good':'danger'}`));box.append(b('게임 결과 다시 보기',()=>showGameResult(true),'ghost full'));if(s.replay?.length)box.append(b('리플레이 보기',()=>showReplay(),'ghost full'));if(s.host===s.me.id)box.append(b(s.practice?'같은 설정으로 다시 연습':'대기실로 돌아가기',()=>action('reset'),'primary'));if(s.practice)box.append(b('직업·인원 변경',async()=>{if(await action('leave')){closeSession();openPractice()}},'ghost full'));return}
 if(s.phase==='day'){hint(s.me.alive?'대화로 범인을 찾아보세요. 토론 시간이 끝나면 자동으로 투표가 시작됩니다. 시계 옆 시간 조정은 생존자마다 하루 한 번 가능합니다.':'사망자는 사망자 채팅을 이용할 수 있습니다.');if(s.practice&&s.host===s.me.id)box.append(b('연습: 바로 투표 시작',()=>action('beginVote'),'primary'));return}
 if(s.phase==='voteResult'){$('actionTitle').textContent='투표 결과';hint('투표 결과 발표 후 자동으로 다음 단계로 이동합니다.');return}
 if(s.phase==='judgment'){
@@ -161,11 +161,11 @@ function acknowledgeInvestigation(){
 }
 $('investigationOkay').onclick=acknowledgeInvestigation;
 $('investigationDialog').addEventListener('cancel',e=>{e.preventDefault();acknowledgeInvestigation();});
-function extraDialogOpen(){return ['morningDialog','effectDialog','gameResultDialog'].some(id=>$(id).open)}
+function extraDialogOpen(){return ['morningDialog','effectDialog','gameResultDialog','replayDialog'].some(id=>$(id).open)}
 function anyNoticeDialogOpen(){return extraDialogOpen()||['roleDialog','rollDialog','contactDialog','investigationDialog','newspaperDialog','help','practiceDialog'].some(id=>$(id).open)}
 function clearExtraDialogs(){
- for(const id of ['morningDialog','effectDialog','gameResultDialog'])if($(id).open)$(id).close();
- activeMorningKey=activeEffectKey=activeResultKey=null;
+ for(const id of ['morningDialog','effectDialog','gameResultDialog','replayDialog'])if($(id).open)$(id).close();
+ activeMorningKey=activeEffectKey=activeResultKey=null;replayIndex=0;
  clearTimeout(voteAnnouncementTimer);$('voteAnnouncement').hidden=true;voteAnnouncementKey=null;
 }
 function seenKey(type,id){return s.me.id+':'+type+':'+id}
@@ -215,8 +215,71 @@ function showGameResult(force=false){
    const row=el('div',undefined,'game-result-row'+(p.id===s.me.id?' result-self':''));
    row.append(el('strong',p.name+(p.id===s.me.id?' (나)':'')),el('span',roles[p.role]?.name||'알 수 없음'),el('span',p.team),el('span',p.alive?'생존':'사망',p.alive?'good':'danger'));return row;
  }));
+ $('gameResultReplay').hidden=!s.replay?.length;
  $('gameResultDialog').showModal();
 }
+function replaySection(parent,title,cls=''){
+ const sec=el('section',undefined,'replay-section '+cls);sec.append(el('h3',title));parent.append(sec);return sec;
+}
+function renderReplay(){
+ const days=s?.phase==='ended'?s.replay:null;if(!days?.length)return;
+ replayIndex=Math.max(0,Math.min(replayIndex,days.length-1));const frame=days[replayIndex],content=$('replayContent');
+ $('replayDay').value=String(replayIndex);$('replayPrev').disabled=replayIndex===0;$('replayNext').disabled=replayIndex===days.length-1;
+ content.replaceChildren();
+ if(frame.vote){
+   const v=frame.vote,sec=replaySection(content,'낮 · 투표');
+   const top=v.kind==='winner'?v.top[0].name+'님이 심판대에 진출':v.kind==='tie'?'최다 득표 동률 · 심판 생략':'유효 투표 없음 · 심판 생략';
+   sec.append(el('strong',top,'replay-headline'));
+   const counts=el('div',undefined,'replay-votes');for(const c of v.counts){counts.append(el('span',c.name+' '+c.n+'표',v.top.some(t=>t.id===c.id)?'replay-top':''))}sec.append(counts,el('p','기권 '+v.abstentions+'명 · 미투표 '+v.unsubmitted+'명','hint'));
+ }
+ if(frame.judgment){
+   const j=frame.judgment,sec=replaySection(content,'심판');
+   sec.append(el('strong',j.target.name+' · 최초 판정 '+(j.initialDeath?'사망':'생존'),'replay-headline'));
+   if(j.mayor){
+    const labels={success:'50% 능력 판정 성공 · 재판정',failed:'50% 능력 판정 실패',declined:'재판정 미사용',timeout:'재판정 시간 종료'};
+    sec.append(el('p',j.mayor.actor.name+' (마을 이장) · '+labels[j.mayor.status]));
+   }
+   sec.append(el('p','최종 판정: '+(j.finalDeath?'사망':'생존'),j.finalDeath?'danger':'good'));
+ }
+ if(frame.night){
+   const n=frame.night,sec=replaySection(content,'밤 · 능력 기록');
+   if(!n.actions.length)sec.append(el('p','이번 밤 능력을 사용할 플레이어가 없었습니다.','hint'));
+   const cards=el('div',undefined,'replay-actions');
+   for(const row of n.actions){
+    const c=el('article',undefined,'replay-action'),head=el('div',undefined,'replay-action-header'),info=presentation.replayActionInfo(row);
+    head.append(el('strong',row.actor.name+' · '+(roles[row.actor.role]?.name||'알 수 없음')),el('span',info.label,'replay-pill '+info.tone));c.append(head);
+    if(info.targets)c.append(el('div',info.targets,'replay-target'));
+    c.append(el('p',info.outcome,'replay-outcome'));
+    if(row.actorDied)c.append(el('small','해당 플레이어는 밤에 사망','replay-caution'));
+    cards.append(c);
+   }
+   sec.append(cards);
+   const dawn=replaySection(content,'아침 · 실제 결과','replay-dawn');
+   const names=entries=>entries.length?entries.map(t=>t.name).join(' · '):'없음';
+   dawn.append(el('p','밤 사망자: '+names(n.deaths),n.deaths.length?'danger':''),el('p','부활: '+names(n.revivals),n.revivals.length?'good':''));
+   if(n.conversions?.length)dawn.append(el('p','좀비 전향: '+names(n.conversions),'replay-caution'));
+ }else{
+   content.append(el('p','이 날은 밤이 시작되기 전에 게임이 종료되었습니다.','replay-empty hint'));
+ }
+ content.scrollTop=0;
+}
+function showReplay(){
+ if(s?.phase!=='ended'||!s.replay?.length)return;
+ if($('gameResultDialog').open){markExtra(activeResultKey);activeResultKey=null;$('gameResultDialog').close();}
+ if(anyNoticeDialogOpen())return;
+ replayIndex=0;
+ $('replayDay').replaceChildren(...s.replay.map((d,i)=>{const option=el('option',d.day+'일 차');option.value=String(i);return option}));
+ renderReplay();$('replayDialog').showModal();
+}
+function closeReplay(){
+ $('replayDialog').close();showGameResult(true);
+}
+$('gameResultReplay').onclick=showReplay;
+$('replayPrev').onclick=()=>{replayIndex--;renderReplay()};
+$('replayNext').onclick=()=>{replayIndex++;renderReplay()};
+$('replayDay').onchange=()=>{replayIndex=Number($('replayDay').value);renderReplay()};
+$('replayClose').onclick=closeReplay;
+$('replayDialog').addEventListener('cancel',e=>{e.preventDefault();closeReplay()});
 function ackExtra(dialog,key){markExtra(key);$(dialog).close();showPendingNotices()}
 $('morningOkay').onclick=()=>{const k=activeMorningKey;activeMorningKey=null;ackExtra('morningDialog',k)};
 $('effectOkay').onclick=()=>{const k=activeEffectKey;activeEffectKey=null;ackExtra('effectDialog',k)};

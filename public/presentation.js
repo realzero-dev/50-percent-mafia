@@ -24,6 +24,12 @@
   if(report?.kind==='none')return '유효 투표가 없어 심판대에 아무도 오르지 않았습니다.';
   return null;
  }
+ function replayActionInfo(row){
+  const label=row.rollSuccess===true?`${row.chance}% 성공`:row.rollSuccess===false?`${row.chance}% 실패`:row.status==='skipped'?'건너뜀':'미판정';
+  return {label,tone:row.status==='cancelled'?'cancelled':row.rollSuccess===true?'success':row.rollSuccess===false?'failed':'neutral',
+   targets:row.target?'선택: '+row.target.name+(row.actualTarget?' → 실제 대상: '+row.actualTarget.name:''):'',
+   outcome:row.outcome||'능력 적용'};
+ }
  function actionPrompt(s,selection){
   const m=s.me,selected=m.targets?.includes(selection)?s.players.find(p=>p.id===selection):null;
   if(s.phase==='lobby')return {text:'4명부터 게임 시작',tone:'neutral'};
@@ -60,6 +66,6 @@
    seen.add(seconds);return seconds===1?'countdownLast':'countdown';
   }};
  }
- const api={phaseInfo,mayorNotice,voteNotice,actionPrompt,createCountdown};
+ const api={phaseInfo,mayorNotice,voteNotice,replayActionInfo,actionPrompt,createCountdown};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.MafiaPresentation=api;
 })(typeof window!=='undefined'?window:null);

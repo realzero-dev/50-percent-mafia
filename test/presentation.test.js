@@ -66,3 +66,14 @@ test('vote announcement describes only the next judgment outcome without ballot 
  assert.match(html,/<div id="voteAnnouncement"[^>]*role="status"[^>]*hidden><strong id="voteAnnouncementText"><\/strong><\/div>/);
  assert(!html.includes('voteResultDialog')&&!html.includes('voteResultOkay'));
 });
+
+test('replay action presentation labels actual successes, failures, redirects and skips distinctly',()=>{
+ const {replayActionInfo}=require('../public/presentation');
+ const a=replayActionInfo({chance:30,rollSuccess:true,status:'applied',target:{name:'A'},actualTarget:{name:'B'},outcome:'대상 치료'});
+ assert.deepEqual(a,{label:'30% 성공',tone:'success',targets:'선택: A → 실제 대상: B',outcome:'대상 치료'});
+ assert.equal(replayActionInfo({chance:50,rollSuccess:false,status:'failed'}).label,'50% 실패');
+ assert.equal(replayActionInfo({chance:null,rollSuccess:null,status:'skipped'}).label,'건너뜀');
+ assert.equal(replayActionInfo({chance:50,rollSuccess:true,status:'cancelled'}).tone,'cancelled');
+ const html=require('node:fs').readFileSync(require.resolve('../public/index.html'),'utf8');
+ assert.match(html,/id="gameResultReplay"/);assert.match(html,/id="replayDialog"/);assert.match(html,/id="replayDay"/);
+});

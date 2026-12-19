@@ -358,3 +358,61 @@ test('repeated hacks do not reveal the new attack during the affected night',()=
  let v=g.state(r,p);assert.equal(v.me.nightRoll.chance,30);assert.equal(v.me.effectNotices.filter(n=>n.kind==='hacked').length,1);assert.equal(v.me.nextChance,50);
  g.tick(r,r.deadline);v=g.state(r,p);assert.equal(v.me.chance,30);assert.equal(v.me.effectNotices.filter(n=>n.kind==='hacked').length,2);
 });
+
+test('replay is absent from every active client state and exposes real vote, judgment and night history only after game over',()=>{
+ const r=fixture(['mafia','mayor','doctor','police','medium'],[false,true,false,true,true,true]);
+ const [m,y,d,p,t]=r.players;
+ r.phase='vote';r.votes.set(m.id,t.id);r.votes.set(y.id,t.id);r.votes.set(d.id,null);
+ g.resolveVote(r,1000);assert(r.replay[0].vote);assert.equal(r.replay[0].vote.kind,'winner');
+ for(const q of r.players)assert(!Object.hasOwn(g.state(r,q),'replay'));
+ g.tick(r,r.deadline);g.tick(r,r.deadline);g.mayor(r,y,true,r.deadline-1000);
+ g.tick(r,r.deadline);g.tick(r,r.deadline);g.tick(r,r.deadline);
+ assert.equal(r.phase,'night');assert.equal(r.replay[0].judgment.mayor.status,'success');
+ assert.equal(r.replay[0].judgment.initialDeath,false);assert.equal(r.replay[0].judgment.finalDeath,false);
+ act(r,0,3);act(r,2,3);act(r,3,0);g.resolveNight(r);
+ assert.equal(r.phase,'nightResult');
+ for(const q of r.players)assert(!Object.hasOwn(g.state(r,q),'replay'));
+ const rows=r.replay[0].night.actions;
+ assert.equal(rows.find(x=>x.actor.role==='mafia').outcome,'치료로 공격 차단');
+ assert.equal(rows.find(x=>x.actor.role==='doctor').outcome,'공격받은 대상 치료 성공');
+ assert.equal(rows.find(x=>x.actor.role==='police').outcome,'진영 조사: 마피아');
+ g.tick(r,r.deadline);assert.equal(r.phase,'day');
+ r.players[0].alive=false;g.endIfWin(r);
+ for(const q of r.players){const v=g.state(r,q);assert.deepEqual(v.replay,r.replay);for(const x of r.players)assert(!JSON.stringify(v.replay).includes(x.token));}
+ g.reset(r);assert.deepEqual(r.replay,[]);assert(!Object.hasOwn(g.state(r,y),'replay'));g.start(r);assert.deepEqual(r.replay,[]);
+});
+test('replay records redirected actual targets and preserves private mad doctor outcome while playing',()=>{
+ const r=fixture(['mafia','gate','mad','police','hacker','doctor','mayor','medium']);
+ act(r,0,3);act(r,1,3);act(r,2,3);act(r,4,3);g.resolveNight(r);
+ const rows=r.replay[0].night.actions,mafia=rows.find(x=>x.actor.role==='mafia'),mad=rows.find(x=>x.actor.role==='mad'),gate=rows.find(x=>x.actor.role==='gate');
+ assert.equal(mafia.target.id,r.players[3].id);assert.equal(mafia.actualTarget.id,r.players[1].id);
+ assert.equal(mad.actualTarget.id,r.players[1].id);assert.equal(mad.outcome,'공격받은 대상 치료');
+ assert.match(gate.outcome,/공격.*치료.*해킹/);
+ assert.equal(r.players[2].effectNotices[0].kind,'mad');assert(!Object.hasOwn(r.players[2].effectNotices[0],'outcome'));
+ assert(!Object.hasOwn(g.state(r,r.players[2]),'replay'));
+ g.tick(r,r.deadline);g.nextNight(r,r.deadline);act(r,2,3);g.resolveNight(r);
+ assert.equal(r.replay[1].night.actions.find(x=>x.actor.role==='mad').outcome,'공격받지 않은 대상 살해');assert.equal(r.replay[1].night.deaths[0].id,r.players[3].id);
+});
+test('replay reflects paid-for 30% roll, failure, explicit skip, timeout and cancelled reporter effect',()=>{
+ const r=fixture(['mafia','hacker','reporter','doctor','police','mad','medium','mayor']);
+ act(r,1,4);act(r,0,2);act(r,2,0);g.resolveNight(r);
+ const reporter=r.replay[0].night.actions.find(x=>x.actor.role==='reporter');
+ assert.equal(reporter.status,'cancelled');assert.match(reporter.outcome,/취재 취소/);assert(reporter.actorDied);
+ g.tick(r,r.deadline);g.nextNight(r,r.deadline);r.roll=()=>false;
+ g.rollNight(r,r.players[4]);g.submitNight(r,r.players[3],null);g.resolveNight(r);
+ const rows=r.replay[1].night.actions,p=rows.find(x=>x.actor.role==='police'),doc=rows.find(x=>x.actor.role==='doctor');
+ assert.equal(p.chance,30);assert.equal(p.rollSuccess,false);assert.equal(p.status,'failed');assert.equal(doc.status,'skipped');assert.equal(doc.chance,null);
+ assert.equal(rows.find(x=>x.actor.role==='mafia').status,'timeout');
+});
+test('replay shows secret zombie turn, hacker contact, cleric revival, and no private chat',()=>{
+ const r=fixture(['mafia','zombie','hacker','cleric','doctor','police','mayor','medium']);
+ r.players[5].alive=false;act(r,0,1);act(r,2,0);act(r,3,5);
+ g.resolveNight(r);
+ const n=r.replay[0].night;
+ assert.equal(n.conversions[0].id,r.players[1].id);
+ assert.match(n.actions.find(x=>x.actor.role==='mafia').outcome,/좀비 부활/);
+ assert.equal(n.actions.find(x=>x.actor.role==='hacker').outcome,'마피아와 접선 성공');
+ assert.equal(n.actions.find(x=>x.actor.role==='cleric').outcome,'대상 부활 성공');
+ assert.equal(n.revivals[0].id,r.players[5].id);assert(!n.deaths.length);
+ assert(!Object.hasOwn(g.state(r,r.players[4]),'replay'));
+});
