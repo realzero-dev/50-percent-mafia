@@ -33,20 +33,36 @@
  }
  function create({action,openPanel}){
   const $=id=>document.getElementById(id);
-  const game=$('game'),main=game.closest('main'),history=$('chat'),msg=$('msg'),form=$('chatForm'),sendButton=$('chatSend'),preview=$('chatPreview');
+  const game=$('game'),main=game.closest('main'),history=$('chat'),msg=$('msg'),form=$('chatForm'),sendButton=$('chatSend'),preview=$('chatPreview'),expandButton=$('chatExpand'),quickToggle=$('quickChatToggle');
   const tracker=createTracker(),drafts=new Map();
   let state=null,opened=false,sending=false,historyKey='',tabsKey='',quickKey='',previewKey='',draftChannel=null,baseline=window.innerHeight,composing=false;
   const node=(tag,name,text)=>{const e=document.createElement(tag);if(name)e.className=name;if(text!==undefined)e.textContent=text;return e};
   const atBottom=()=>history.scrollHeight-history.scrollTop-history.clientHeight<36;
   const countText=n=>n>99?'99+':String(n);
   const canWrite=()=>!!state&&!!tracker.writable&&tracker.selected===tracker.writable;
+  function setExpanded(expanded){
+   game.dataset.chatExpanded=String(expanded);
+   expandButton.setAttribute('aria-pressed',String(expanded));
+   expandButton.setAttribute('aria-label',expanded?'대화창 줄이기':'대화 전체 화면');
+   expandButton.textContent=expanded?'줄이기':'전체 화면';
+  }
+  function setQuickOpen(open){
+   game.dataset.quickChatOpen=String(open);
+   quickToggle.setAttribute('aria-expanded',String(open));
+  }
+  expandButton.onclick=()=>{
+   const bottom=atBottom();
+   setExpanded(game.dataset.chatExpanded!=='true');
+   requestAnimationFrame(()=>{if(opened&&bottom)history.scrollTop=history.scrollHeight;renderBadges();});
+  };
+  quickToggle.onclick=()=>setQuickOpen(game.dataset.quickChatOpen!=='true');
   function syncKeyboard(){
    const focused=document.activeElement===msg&&opened,viewport=window.visualViewport;
    const height=Math.round(viewport?.height||window.innerHeight);
    if(!focused)baseline=window.innerHeight;
    const keyboard=focused&&window.matchMedia('(pointer:coarse)').matches&&Math.max(baseline,window.innerHeight)-height>75;
    game.dataset.chatKeyboard=String(keyboard);
-   if(keyboard)main.style.setProperty('--chat-view-height',height+'px');else main.style.removeProperty('--chat-view-height');
+   if(keyboard){setQuickOpen(false);main.style.setProperty('--chat-view-height',height+'px');}else main.style.removeProperty('--chat-view-height');
   }
   window.visualViewport?.addEventListener('resize',syncKeyboard);
   window.addEventListener('resize',syncKeyboard);
@@ -56,7 +72,7 @@
   msg.addEventListener('compositionend',()=>composing=false);
   msg.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&!composing&&e.keyCode!==229){e.preventDefault();form.requestSubmit()}});
   function reset(){
-   tracker.reset();drafts.clear();state=null;draftChannel=null;msg.value='';historyKey=tabsKey=quickKey=previewKey='';history.replaceChildren();opened=false;preview.hidden=true;$('chatUnread').hidden=true;syncKeyboard();
+   tracker.reset();drafts.clear();state=null;draftChannel=null;msg.value='';historyKey=tabsKey=quickKey=previewKey='';history.replaceChildren();opened=false;setExpanded(false);setQuickOpen(false);preview.hidden=true;$('chatUnread').hidden=true;syncKeyboard();
   }
   function switchDraft(next){
    if(draftChannel)drafts.set(draftChannel,msg.value);
@@ -65,7 +81,7 @@
   }
   function select(c){
    if(c===tracker.selected)return;
-   tracker.select(c);render(true);
+   tracker.select(c);setQuickOpen(false);render(true);
   }
   function renderTabs(){
    const key=JSON.stringify([tracker.allowed,tracker.selected,tracker.writable,tracker.allowed.map(c=>tracker.count(c))]);
@@ -128,24 +144,25 @@
   }
   function renderComposer(){
    const active=tracker.writable,c=tracker.selected,write=canWrite();
+   game.dataset.chatWriting=String(write);quickToggle.hidden=!write;if(!write)setQuickOpen(false);
    $('chatChannel').textContent=active?labels[active]+' 채팅 가능':'현재 채팅 불가';
    $('chatChannel').dataset.channel=active||'closed';$('chatCurrent').hidden=!active||active===c;
    msg.disabled=!write;sendButton.disabled=!write||sending;
    msg.placeholder=write?labels[c]+' 메시지 입력':active?'현재 대화 탭에서 입력하세요':'현재 입력할 수 없습니다';
    const key=write?c:'closed';
-   if(quickKey!==key){quickKey=key;$('quickChat').replaceChildren(...(write?(phrases[c]||[]).map(t=>{const b=node('button','quick-chat-button',t);b.type='button';b.title='빠른 전송: '+t;b.onclick=()=>send(t,false);return b;}):[]));$('quickChat').hidden=!write;}
+   if(quickKey!==key){quickKey=key;$('quickChat').replaceChildren(...(write?(phrases[c]||[]).map(t=>{const b=node('button','quick-chat-button',t);b.type='button';b.title='빠른 전송: '+t;b.onclick=()=>{setQuickOpen(false);send(t,false);};return b;}):[]));$('quickChat').hidden=!write;}
    for(const b of $('quickChat').querySelectorAll('button'))b.disabled=sending||!write;
   }
   function render(force=false){if(!state)return;renderHistory(force);renderComposer();renderPreview();renderBadges();}
   function update(next){
    const before=tracker.selected,result=tracker.ingest(next);state=next;
    if(result.fresh){drafts.clear();draftChannel=null;msg.value='';historyKey=tabsKey=quickKey=previewKey='';}
-   if(result.channelChanged)switchDraft(result.writable);
+   if(result.channelChanged){switchDraft(result.writable);setQuickOpen(false);}
    render(result.fresh||before!==tracker.selected);
   }
   function onPanel(tab){
    const next=tab==='chat';if(opened===next){render();return;}opened=next;
-   if(!opened){if(document.activeElement===msg)msg.blur();syncKeyboard();render();return;}
+   if(!opened){setQuickOpen(false);if(document.activeElement===msg)msg.blur();syncKeyboard();render();return;}
    render(true);
    requestAnimationFrame(()=>{if(opened){history.scrollTop=history.scrollHeight;tracker.read(tracker.selected);renderBadges();}});
   }

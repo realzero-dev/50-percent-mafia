@@ -244,7 +244,7 @@ body:has(#game:not([hidden])) main{max-width:none;width:100%;height:100dvh;margi
 #game[data-mobile-tab="action"] .sidebar,#game[data-mobile-tab="chat"] .sidebar,#game[data-mobile-tab="records"] .sidebar{display:flex}
 #game .sidebar>.panel{display:none;margin:0;padding:13px;border-radius:9px;background:#15241ed9;border:1px solid #64736055;box-shadow:none;flex-shrink:0}
 #game .sidebar .drawer-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px 4px;color:#f1d8a9;font-size:17px;font-weight:800;position:sticky;top:-10px;background:#26382f;z-index:1}
-#game .drawer-heading button{min-width:36px;font-size:22px!important;padding:0 8px!important}
+#game .drawer-heading #closeDrawer{min-width:36px;font-size:22px!important;padding:0 8px!important}
 #game[data-mobile-tab="action"] #hostPanel:not([hidden]),#game[data-mobile-tab="action"] #lobbyReady:not([hidden]),#game[data-mobile-tab="action"] #actionPanel,#game[data-mobile-tab="chat"] #chatPanel,#game[data-mobile-tab="records"] #personal:not([hidden]),#game[data-mobile-tab="records"] #villageLog,#game[data-mobile-tab="records"] #mobileRosterPanel{display:block}
 #game .sidebar #chatPanel{flex:1;min-height:0}
 #game .chat-panel{display:flex!important;flex-direction:column}
@@ -544,3 +544,59 @@ body:has(#game[data-chat-keyboard="true"]:not([hidden])) main{height:var(--chat-
 #game[data-chat-keyboard="true"] .chat-tabs,#game[data-chat-keyboard="true"] .quick-chat{display:none!important}
 #game[data-chat-keyboard="true"] #chatForm{margin:0}
 #game[data-chat-keyboard="true"] #msg{font-size:16px}
+
+/* v0.5.7: keep the plaza preview unchanged; prioritize reading in the opened drawer. */
+#game:not([data-mobile-tab="chat"]) #chatTabs,
+#game:not([data-mobile-tab="chat"]) #chatExpand,
+#game[data-mobile-tab="chat"] #drawerTitle,
+#game #quickChatToggle,
+#game #chatExpand{display:none}
+#game[data-mobile-tab="chat"] .drawer-heading{gap:6px;padding:0}
+#game[data-mobile-tab="chat"] .drawer-heading #chatTabs{flex:1 1 auto;min-width:0}
+#game[data-mobile-tab="chat"] .drawer-heading .chat-tab{min-height:36px;font-size:12px}
+#game[data-mobile-tab="chat"] .drawer-heading #closeDrawer{flex:0 0 auto}
+#game .sidebar #chatPanel{position:relative}
+@media(orientation:landscape) and (max-height:620px){
+  /* 65% on phones, with a larger optional reading surface and the timer/dock still visible. */
+  #game[data-mobile-tab="chat"] .sidebar{width:min(740px,65%);top:3px;right:5px;bottom:61px;padding:5px;gap:4px;background:#162720;overflow:hidden}
+  #game[data-mobile-tab="chat"][data-chat-expanded="true"] .sidebar{left:5px;right:5px;width:auto}
+  #game[data-mobile-tab="chat"] .judgment-overlay{right:calc(min(740px,65%) + 8px)}
+  #game[data-mobile-tab="chat"][data-chat-expanded="true"] .judgment-overlay{right:5px}
+  #game[data-mobile-tab="chat"] .drawer-heading{min-height:36px;flex:0 0 auto;gap:4px;background:transparent}
+  #game[data-mobile-tab="chat"] .drawer-heading .chat-tab{min-height:35px;font-size:13px;padding:4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #game[data-mobile-tab="chat"] #chatExpand{display:block;min-height:35px;font-size:12px;padding:4px 8px;flex:0 0 auto;color:#e7dfc9}
+  #game[data-mobile-tab="chat"] .drawer-heading #closeDrawer{min-height:35px;min-width:36px;background:#263b30}
+  #game .sidebar #chatPanel{padding:0;gap:4px;border:0;background:transparent;border-radius:0}
+  #game[data-chat-writing="true"] .chat-top{display:none}
+  #game .chat-top{min-height:24px}
+  #game .chat-channel{font-size:12px;line-height:1.25;padding:3px 8px}
+  #game #chatCurrent{font-size:12px;min-height:26px;padding:3px 8px}
+  #game .sidebar #chat{padding:3px 8px;background:#0d1b16;scrollbar-width:thin}
+  #game .chat-day{font-size:11px;line-height:1.3;padding:2px 0;color:#b9cbb8}
+  #game .chat-message{display:grid;grid-template-columns:minmax(80px,25%) minmax(0,1fr);align-items:start;gap:7px;padding:3px 0;border-bottom:1px solid #c6d5c314}
+  #game .chat-message-meta,#game .chat-mine .chat-message-meta{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:0;padding:3px 0;line-height:1.15}
+  #game .sidebar .chat-sender{font-size:13px;max-width:100%;line-height:1.2;padding:0;min-height:16px;color:#f1d29a}
+  #game .chat-message-time{font-size:10px;color:#b3c4b3;line-height:1.15}
+  #game .chat-bubble{width:fit-content;font-size:15px;line-height:1.35;padding:4px 7px;max-width:100%;color:#fff9ee;background:#263b30;align-self:start}
+  #game .chat-mine .chat-bubble{color:#ffedc7;background:#4d492e;border-radius:3px 9px 9px}
+  #game .chat-mine .chat-sender{color:#ffe3a5}
+  #game .chat-empty{font-size:14px}
+  #game .sidebar #chatLatest{font-size:12px;min-height:30px}
+  #game #chatForm{min-height:40px;position:relative;flex-shrink:0;gap:5px;margin:0}
+  #game #quickChatToggle:not([hidden]){display:block;flex:0 0 auto;font-size:12px;min-height:40px;padding:4px 8px;color:#f0dfb9;border-color:#738c72;background:#223b2d}
+  #game .quick-chat{display:none;position:absolute;left:0;right:0;bottom:44px;z-index:6;padding:7px;gap:5px;background:#22382f;border:1px solid #91ac8b;border-radius:8px;box-shadow:0 2px 12px #0009;overflow-x:auto}
+  #game[data-quick-chat-open="true"] .quick-chat:not([hidden]){display:flex}
+  #game .sidebar .quick-chat-button{min-height:34px;font-size:13px;padding:4px 9px}
+  #game #msg,#game #chatSend{min-height:40px;font-size:16px;padding:5px 8px}
+  #game #chatSend{min-width:55px;font-size:14px}
+}
+@media(orientation:landscape) and (max-height:620px) and (max-width:620px){
+  #game[data-mobile-tab="chat"] .sidebar{width:75%}
+  #game[data-mobile-tab="chat"][data-chat-expanded="true"] .sidebar{width:auto}
+  #game[data-mobile-tab="chat"] .drawer-heading .chat-tab{font-size:12px;padding:3px}
+  #game[data-mobile-tab="chat"] #chatExpand{font-size:11px;padding:3px 5px}
+  #game .chat-message{grid-template-columns:minmax(64px,25%) minmax(0,1fr)}
+}
+#game[data-chat-keyboard="true"][data-mobile-tab="chat"] .sidebar{inset:2px;width:auto}
+#game[data-chat-keyboard="true"] #quickChatToggle,
+#game[data-chat-keyboard="true"] .quick-chat{display:none!important}
