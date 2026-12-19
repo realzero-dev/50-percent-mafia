@@ -1,7 +1,7 @@
 'use strict';
 const {randomInt,randomBytes}=require('node:crypto');
 const ROLES={
- mafia:{name:'마피아',team:'마피아',desc:'밤에 50% 확률로 한 명을 공격합니다. 자신도 공격 대상으로 선택할 수 있으며, 치료받지 못하면 사망합니다.'},
+ mafia:{name:'마피아',team:'마피아',desc:'밤에 50% 확률로 한 명을 공격합니다. 자신도 공격 대상으로 선택할 수 있습니다.'},
  hacker:{name:'해커',team:'마피아 보조',desc:'50% 확률로 해킹. 대상의 다음 밤 성공률을 30%로 낮춥니다. 마피아를 해킹하면 접선합니다. 접선 전에는 경찰 조사에서 시민으로 표시됩니다. 접선 후 성공한 해킹은 대상 직업도 확인합니다.'},
  zombie:{name:'좀비',team:'시민 → 마피아',desc:'마피아에게 쓰러지면 부활해 마피아 팀으로 전향합니다. 다음 밤부터 50% 확률로 공격합니다.'},
  police:{name:'경찰',team:'시민',desc:'50% 확률로 대상의 진영을 조사합니다. 미접선 해커와 잠복 좀비는 시민으로 판정됩니다.'},
@@ -85,7 +85,6 @@ function publishMorning(r){
  // Expire the previous hack and publish the new victim-only notice at dawn.
  for(const p of r.players)if(p.hackedNight&&p.hackedNight<=m.nightDay)p.hackedNight=0;
  for(const entry of m.hacks||[]){const p=get(r,entry.id);if(!p)continue;p.hackedNight=entry.affectedNight;recordEffect(r,p,'hacked',{chance:30,affectedNight:entry.affectedNight});note(p,`${entry.affectedNight}일 차 아침 · 해킹당했습니다. 오늘 밤 능력 성공률: 30%.`);}
- for(const entry of m.deferredEffects||[]){const p=get(r,entry.id);if(p)recordEffect(r,p,entry.kind,entry.data);}
  r.morningReport={id:m.id,nightDay:m.nightDay,day:m.nightDay+1,deaths:m.deaths,revivals:m.revivals};
  for(const t of m.deaths){log(r,`${t.name}님이 밤에 사망했습니다.`);const p=get(r,t.id);if(p){const abilityCancelled=m.cancelled?.includes(p.id);if(abilityCancelled)note(p,'밤 사이 사망하여 선택한 능력이 무효 처리되었습니다.');recordEffect(r,p,'death',{cause:'night',...(abilityCancelled?{abilityCancelled:true}:{})});}}
  if(!m.deaths.length)log(r,'이번 밤 사망자는 없습니다.');
@@ -132,7 +131,6 @@ function resolveNight(r,now=Date.now()){
  const redirect=t=>guard&&t.id===guard.t.id?guard.p:t;
  const effective=successes.filter(a=>a.p.role!=='gate').map(a=>({...a,original:a.t,t:redirect(a.t)}));
  for(const a of effective)if(a.original.id!==a.t.id)replayRows.get(a.p.id).actualTarget=replayPlayer(a.t);
- if(guard)note(guard.p,`${guard.t.name}님에게 향하는 효과를 대신 받습니다.`);
  const attacks=effective.filter(a=>['mafia','zombie'].includes(a.p.role));
  const hit=new Set(attacks.map(a=>a.t.id));
  const saves=new Set(effective.filter(a=>a.p.role==='doctor').map(a=>a.t.id));
@@ -154,18 +152,12 @@ function resolveNight(r,now=Date.now()){
  }
  for(const a of effective.filter(a=>a.p.role==='doctor'))replayRows.get(a.p.id).outcome=hit.has(a.t.id)&&a.t.alive?'공격받은 대상 치료 성공':'막은 공격 없음';
  for(const a of effective.filter(a=>a.p.role==='mad'))replayRows.get(a.p.id).outcome=hit.has(a.t.id)?'공격받은 대상 치료':'공격받지 않은 대상 살해';
- // The ability that was actually applied determines the private feedback. No attacker names/roles are sent.
- for(const a of effective.filter(a=>a.p.role==='doctor'))recordEffect(r,a.p,'doctor',{saved:hit.has(a.t.id)&&a.t.alive});
- // The mad doctor must not learn whether the selected target was treated or killed.
- for(const a of effective.filter(a=>a.p.role==='mad'))recordEffect(r,a.p,'mad');
- const hacks=[],deferredEffects=[];
+ // Ordinary attacks, treatments and redirections reveal no private outcome until the post-game replay.
+ const hacks=[];
  if(guard){
    const intercepted=applied.filter(a=>a.original.id===guard.t.id&&a.t.id===guard.p.id);
    const labels=intercepted.map(a=>['mafia','zombie'].includes(a.p.role)?'공격':a.p.role==='doctor'?'치료':a.p.role==='mad'?(hit.has(a.t.id)?'치료':'치명적 효과'):a.p.role==='hacker'?'해킹':['police','medium','reporter'].includes(a.p.role)?'정보 확인':a.p.role==='cleric'?'부활':'밤 효과');
-   const data={targetName:guard.t.name,effects:[...new Set(labels)]};
-   replayRows.get(guard.p.id).outcome=labels.length?'대신 받은 효과: '+data.effects.join(' · '):'대신 받은 효과 없음';
-   if(labels.includes('해킹'))deferredEffects.push({id:guard.p.id,kind:'gate',data});
-   else recordEffect(r,guard.p,'gate',data);
+   replayRows.get(guard.p.id).outcome=labels.length?'대신 받은 효과: '+[...new Set(labels)].join(' · '):'대신 받은 효과 없음';
  }
  // Information, hacking, contact, and resurrection are retained even if the actor dies. Reporting requires survival.
  // Resolve contacts before investigations: a successful same-night contact is visible regardless of seat order.
@@ -183,7 +175,7 @@ function resolveNight(r,now=Date.now()){
  else if(p.role==='reporter'){row.outcome='취재 성공 · 공개 직업: '+ROLES[t.role].name;p.used=true;r.pendingNewspaper={id:id(),targetName:t.name,targetRole:t.role};note(p,'취재 성공! 다음 날 신문을 통해 직업을 공개합니다.')}
  else if(p.role==='medium'){row.outcome='사망자 직업 확인: '+ROLES[t.role].name;recordInvestigation(r,p,t,{targetRole:t.role});note(p,`${t.name}님의 직업은 ${ROLES[t.role].name}입니다.`)}
  else if(p.role==='cleric'){if(!t.alive){t.alive=true;row.outcome='대상 부활 성공';}else row.outcome='대상 이미 생존';}}
- r.pendingMorning={id:id(),nightDay:r.day,before,cancelled,hacks,deferredEffects,deaths:r.players.filter(p=>before[p.id]&&!p.alive).map(p=>({id:p.id,name:p.name})),revivals:r.players.filter(p=>!before[p.id]&&p.alive).map(p=>({id:p.id,name:p.name}))};
+ r.pendingMorning={id:id(),nightDay:r.day,before,cancelled,hacks,deaths:r.players.filter(p=>before[p.id]&&!p.alive).map(p=>({id:p.id,name:p.name})),revivals:r.players.filter(p=>!before[p.id]&&p.alive).map(p=>({id:p.id,name:p.name}))};
  replayDay(r).night={actions:[...replayRows.values()],deaths:r.pendingMorning.deaths.map(t=>replayPlayer(get(r,t.id))),revivals:r.pendingMorning.revivals.map(t=>replayPlayer(get(r,t.id))),conversions:[...converted].map(playerId=>replayPlayer(get(r,playerId)))};
  r.actions.clear();r.phase='nightResult';r.deadline=now+6000;
 }

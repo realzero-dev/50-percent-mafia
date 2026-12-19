@@ -11,7 +11,7 @@ test('all eleven roles have distinct presentation shapes and authorized sound cu
 test('ability cinematic requires viewer-owned success, live eligible actor and validated target',()=>{
  const p={id:'t',name:'target'},state={code:'A',day:2,phase:'night',me:{role:'mad',alive:true,canNight:true,nightRoll:{success:true},targets:['t']},players:[p]};
  const cue=fx.abilityCue(state,'night',{target:'t'});
- assert.equal(cue.shape,'vial');assert.equal(cue.targetName,p.name);assert(!/살해|치료|사망|성공/.test(cue.title));
+ assert.equal(cue.shape,'vial');assert.equal(cue.targetName,p.name);assert.equal(cue.title,'능력을 사용했습니다.');
  for(const [patch,act,data] of [
   [{},'night',{target:null}],[{},'night',{target:'wrong'}],[{},'vote',{target:'t'}],
   [{alive:false},'night',{target:'t'}],[{canNight:false},'night',{target:'t'}],[{nightRoll:{success:false}},'night',{target:'t'}],
@@ -19,6 +19,18 @@ test('ability cinematic requires viewer-owned success, live eligible actor and v
  ])assert.equal(fx.abilityCue({...state,me:{...state.me,...patch}},act,data),null);
  assert.equal(fx.abilityCue({...state,phase:'day'},'night',{target:'t'}),null);
  assert.equal(fx.abilityCue({...state,me:{...state.me,role:'zombie',turned:true}},'night',{target:'t'}).shape,'claw');
+});
+test('every night action cue uses the same neutral message and no extra outcome modal',()=>{
+ const fs=require('node:fs'),p={id:'t',name:'target'};
+ for(const role of Object.keys(fx.roles).filter(r=>r!=='mayor')){
+  const s={code:'A',day:2,phase:'night',players:[p],me:{role,turned:true,alive:true,canNight:true,nightRoll:{success:true},targets:['t']}};
+  assert.equal(fx.abilityCue(s,'night',{target:'t'}).title,'능력을 사용했습니다.');
+ }
+ const html=fs.readFileSync(require.resolve('../public/index.html'),'utf8'),app=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
+ assert.match(html,/<div id="abilityCinematic"[^>]*><strong id="abilityTitle">능력을 사용했습니다\.<\/strong><\/div>/);
+ for(const role of ['doctor','mad','gate'])assert(!app.includes("case '"+role+"':return {title:"));
+ assert(!app.includes('자신 공격 · 치료받지 못하면 사망'));
+ assert(!app.includes('자신을 공격합니다. 치료 효과가 없으면 사망합니다.'));
 });
 test('life transition never reveals pending night deaths, secret zombie conversion, or reset',()=>{
  const old={code:'A',phase:'night',day:1,players:[{id:'a',name:'A',alive:true},{id:'b',name:'B',alive:false},{id:'z',name:'Z',alive:true}]};

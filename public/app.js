@@ -51,7 +51,7 @@ if(s.phase==='night'){
 }
 if(s.me.submitted){hint('제출 완료! 다른 플레이어의 행동을 기다리는 중입니다.');return}
 const isNight=s.phase==='night';if(!(isNight?s.me.canNight:s.me.canVote)){hint(!s.me.alive?'사망한 상태입니다.':isNight?'이번 밤 사용할 수 있는 능력이 없거나 선택 가능한 대상이 없습니다.':'현재 투표할 수 없습니다.');return}
-$('actionTitle').textContent=isNight?'능력 대상 선택':'투표 대상 선택';hint(isNight?`판정 성공! 대상을 선택하고 확정하세요. 제출 후 변경할 수 없습니다.`:'최다 득표자는 50% 심판대에 오릅니다.');const targetGrid=el('div',undefined,'targets');for(const p of s.players.filter(p=>s.me.targets.includes(p.id))){const btn=b(p.name+(p.id===s.me.id?' (나)':'')+(p.alive?'':' (사망)'),()=>{selectTarget(p.id)},'target'+(selection===p.id?' selected':''));targetGrid.append(btn)}box.append(targetGrid);if(isNight&&s.me.role==='mafia'&&selection===s.me.id)hint('자신을 공격합니다. 치료 효과가 없으면 사망합니다.');const row=el('div',undefined,'action-buttons');const confirm=b(isNight?'능력 사용':'투표 확정',()=>action(isNight?'night':'vote',{target:selection}),'primary');confirm.disabled=!selection||!s.me.targets.includes(selection);if(isNight&&s.me.role==='mafia'&&selection===s.me.id)confirm.textContent='자신 공격 확정';else if(selection&&s.me.targets.includes(selection))confirm.textContent=(isNight?'능력 사용: ':'투표: ')+s.players.find(p=>p.id===selection)?.name;row.append(confirm,b(isNight?'능력 건너뛰기':'기권',()=>action(isNight?'night':'vote',{target:null})));box.append(row)}
+$('actionTitle').textContent=isNight?'능력 대상 선택':'투표 대상 선택';hint(isNight?`판정 성공! 대상을 선택하고 확정하세요. 제출 후 변경할 수 없습니다.`:'최다 득표자는 50% 심판대에 오릅니다.');const targetGrid=el('div',undefined,'targets');for(const p of s.players.filter(p=>s.me.targets.includes(p.id))){const btn=b(p.name+(p.id===s.me.id?' (나)':'')+(p.alive?'':' (사망)'),()=>{selectTarget(p.id)},'target'+(selection===p.id?' selected':''));targetGrid.append(btn)}box.append(targetGrid);const row=el('div',undefined,'action-buttons');const confirm=b(isNight?'능력 사용':'투표 확정',()=>action(isNight?'night':'vote',{target:selection}),'primary');confirm.disabled=!selection||!s.me.targets.includes(selection);if(selection&&s.me.targets.includes(selection))confirm.textContent=(isNight?'능력 사용: ':'투표: ')+s.players.find(p=>p.id===selection)?.name;row.append(confirm,b(isNight?'능력 건너뛰기':'기권',()=>action(isNight?'night':'vote',{target:null})));box.append(row)}
 function showVoteResult(){
  const box=$('voteAnnouncement'),r=s?.phase==='voteResult'?s.voteReport:null;
  if(!r){clearTimeout(voteAnnouncementTimer);box.hidden=true;voteAnnouncementKey=null;return;}
@@ -187,9 +187,6 @@ function effectContent(n){
  case 'hacked':return {title:'해킹당했습니다!',outcome:'50% → 30%',message:`${n.affectedNight}일 차 밤의 능력 성공률이 30%로 낮아집니다. 해커의 신원은 공개되지 않습니다.`,tone:'danger'};
  case 'hackRole':return {title:'해킹 정보 획득!',target:n.targetName,outcome:roles[n.targetRole]?.name||'알 수 없음',message:'접선 후 해킹에 성공하여 대상의 직업을 확인했습니다.',tone:'info'};
  case 'death':return {title:'당신은 사망했습니다',outcome:'사망',message:n.cause==='judgment'?'심판 결과 사망하셨습니다. 사망자 채팅을 이용할 수 있습니다.':(n.abilityCancelled?'밤 사이 사망하여 선택한 능력이 무효 처리되었습니다. 사망자 채팅을 이용할 수 있습니다.':'밤 사이 사망하셨습니다. 사망자 채팅을 이용할 수 있습니다.'),tone:'danger'};
- case 'doctor':return {title:'치료 결과',outcome:n.saved?'치료 성공':'막은 공격 없음',message:n.saved?'치료 효과가 공격을 막았습니다.':'치료 능력은 발동했지만 이번 밤 막은 공격은 없었습니다.',tone:n.saved?'good':'info'};
- case 'mad':return {title:'미치광이 의사 · 능력 사용',outcome:'능력 사용 완료',message:'선택한 대상의 실제 치료 또는 공격 결과는 공개되지 않습니다.',tone:'info'};
- case 'gate':return {title:'문지기 · 보호 결과',target:n.targetName,outcome:n.effects.length?n.effects.join(' · '):'대신 받은 효과 없음',message:n.effects.length?'지정한 플레이어에게 향한 효과를 대신 받았습니다.':'지정한 플레이어에게 대신 받을 밤 효과가 없었습니다.',tone:'info'};
  default:return null;
  }
 }
@@ -202,7 +199,7 @@ function showEffect(){
  $('effectHeading').textContent=c.title;
  $('effectTarget').hidden=!c.target;$('effectTarget').textContent=c.target||'';
  $('effectOutcome').textContent=c.outcome;$('effectMessage').textContent=c.message;
- $('effectDialog').dataset.cinematic=({hacked:'hacker',hackRole:'hacker',death:'death',doctor:'doctor',mad:'mad',gate:'gate'})[n.kind]||'';$('effectDialog').showModal();window.MafiaSound?.play(n.kind==='death'?'lifeDeath':n.kind==='hacked'?'abilityHacker':'notice');
+ $('effectDialog').dataset.cinematic=({hacked:'hacker',hackRole:'hacker',death:'death'})[n.kind]||'';$('effectDialog').showModal();window.MafiaSound?.play(n.kind==='death'?'lifeDeath':n.kind==='hacked'?'abilityHacker':'notice');
 }
 function showGameResult(force=false){
  if(s?.phase!=='ended'||!s.resultId||anyNoticeDialogOpen())return;
@@ -296,9 +293,7 @@ function playAbility(cue){
  // Never send the cue to any other client or suggest that the server applied the effect.
  if(!s||s.code!==cue.code||s.day!==cue.day||!['night','nightResult'].includes(s.phase))return;
  const box=$('abilityCinematic');clearTimeout(abilityTimer);box.hidden=true;
- box.dataset.role=cue.role;box.style.setProperty('--ability-accent',cue.color);
- $('abilityIcon').textContent=cue.icon;$('abilityTitle').textContent=cue.title;
- $('abilityTarget').textContent=cue.targetName;void box.offsetWidth;box.hidden=false;
+ $('abilityTitle').textContent=cue.title;void box.offsetWidth;box.hidden=false;
  world?.playAbility?.(cue);window.MafiaSound?.play(cue.sound);
  abilityTimer=setTimeout(()=>{box.hidden=true;abilityUntil=0;showPendingNotices()},2050);
 }
@@ -354,7 +349,7 @@ function syncQuick(){const b=$('quickAction'),h=$('quickHint');let label='광장
  else if(s.phase==='day'){label=s.practice&&s.host===s.me.id?'연습 · 투표 시작':'대화하기';hint=s.me.timeAdjustment?.used?'시간 조정 완료':'시계 옆 ±10초 · 하루 한 번';fn=s.practice&&s.host===s.me.id?()=>mobilePanel('action'):()=>mobilePanel('chat')}
  else if(s.me.canJudge){label='재판정 결정';hint='이장 능력 사용 가능';fn=()=>mobilePanel('action')}
  else if(s.me.canRoll){label=`동전 던지기 (${s.me.chance}%)`;hint='성공해야 능력 사용 가능';fn=()=>action('rollNight')}
- else if(s.me.canVote||s.me.canNight){label=selected?(s.me.canVote?'투표 확정':'능력 확정'):'대상 선택';hint=selected?(s.me.canNight&&s.me.role==='mafia'&&selected.id===s.me.id?'자신 공격 · 치료받지 못하면 사망':`${selected.name} 선택됨`):(s.me.canNight?'집·묘비 이름표를 선택하세요':'광장에서 이름표를 선택하세요');fn=selected?()=>action(s.me.canVote?'vote':'night',{target:selected.id}):()=>mobilePanel('action')}
+ else if(s.me.canVote||s.me.canNight){label=selected?(s.me.canVote?'투표 확정':'능력 확정'):'대상 선택';hint=selected?`${selected.name} 선택됨`:(s.me.canNight?'집·묘비 이름표를 선택하세요':'광장에서 이름표를 선택하세요');fn=selected?()=>action(s.me.canVote?'vote':'night',{target:selected.id}):()=>mobilePanel('action')}
  else{label=s.me.submitted?'제출 완료':s.me.nightRoll?.success===false?'판정 실패':s.phase==='nightResult'?'아침 대기':'진행 중';hint=s.progress?`${s.progress.done}/${s.progress.total}명 제출`:'다음 단계를 기다려 주세요';disabled=true}
  b.textContent=label;h.textContent=hint;b.disabled=disabled;b.dataset.attention=String(!disabled&&(s.me.canJudge||s.me.canRoll||s.me.canVote||s.me.canNight));b.onclick=fn;
 }
