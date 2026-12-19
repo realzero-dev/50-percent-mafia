@@ -29,7 +29,7 @@ class Score:
 
     def note(self, at, dur, n, vol=.2, kind="lute", pan=0):
         length=dur*self.beat
-        release={"lute":.23,"pizz":.17,"bell":.8,"strings":.35,"cello":.28,"flute":.16,"mallet":.3}[kind]
+        release={"lute":.23,"pizz":.17,"bell":.8,"strings":.35,"cello":.28,"flute":.16,"mallet":.3,"bow":.27,"brass":.25,"bass":.16,"stacc":.14,"scrape":.45,"felt":.31}[kind]
         t=np.arange(round((length+release)*SR))/SR
         f=freq(n)
         phase=TAU*f*t
@@ -52,13 +52,45 @@ class Score:
             wave_+=.24*np.sin(phase*1.003-.7)+.10*np.sin(phase*.996*2)
             wave_*=env(t,length,.12 if kind=="cello" else .21,release)
             wave_*=1+.035*np.sin(TAU*2.3*t)
+        elif kind in ("bow","stacc"):
+            # Layered detuned bowed harmonics, audible in the midrange on small phone speakers.
+            wobble=.21*np.sin(TAU*5.0*t)+.06*np.sin(TAU*2.7*t)
+            wave_=np.zeros_like(t)
+            for det,amp,shift in [(.996,.26,.8),(1,.6,0),(1.004,.25,-.7)]:
+                q=phase*det+wobble+shift
+                wave_+=amp*sum(np.sin(k*q+.11*k)*(.78/k**1.25)*np.exp(-.046*k) for k in range(1,9))
+            bow_noise=self.rng.normal(size=len(t))
+            bow_noise=np.convolve(bow_noise,np.ones(7)/7,mode="same")
+            wave_+=.025*bow_noise
+            wave_*=env(t,length,.16 if kind=="bow" else .025,release)
+            if kind=="stacc":wave_*=np.exp(-t*2.2)
+            else:wave_*=.82+.18*np.sin(TAU*.57*t-1)
+        elif kind=="brass":
+            q=phase+.09*np.sin(TAU*4.4*t)
+            # Restrained low brass, with attack growing darker partials rather than a bright fanfare.
+            rise=np.minimum(1,t/.18)
+            wave_=np.sin(q)+sum((.52/k**.8)*np.sin(q*k-.3*k)*rise for k in range(2,10))
+            wave_+=.30*np.sin(phase*.997)+.16*np.sin(phase*1.006*2)
+            wave_*=env(t,length,.10,release)*(.8+.2*np.exp(-t*.9))
+        elif kind=="bass":
+            wave_=(np.sin(phase)+.52*np.sin(2*phase+.21)+.20*np.sin(3*phase))*env(t,length,.025,release)
+            wave_*=.80+.20*np.exp(-t*3)
+        elif kind=="scrape":
+            # Slow dissonant swell, with shifting bow pressure and a breath of filtered noise.
+            q=phase+.31*np.sin(TAU*4.8*t)
+            wave_=.8*np.sin(q)+.43*np.sin(phase*1.012+.4)+.18*np.sin(2*q)+.085*np.sin(3*q)
+            grain=np.convolve(self.rng.normal(size=len(t)),np.ones(17)/17,mode="same")
+            wave_=(wave_+.23*grain)*env(t,length,max(.20,length*.42),release)
+        elif kind=="felt":
+            wave_=(np.sin(phase)+.47*np.sin(phase*2)*np.exp(-t*4)+.17*np.sin(phase*3)*np.exp(-t*8)+.06*np.sin(phase*4.03)*np.exp(-t*14))*np.exp(-t*2.1)
+            wave_*=env(t,length,.012,release)
         else: # airy wooden flute
             x=phase+.19*np.sin(TAU*5.1*t)
             wave_=(np.sin(x)+.13*np.sin(2*x)+.045*np.sin(3*x)+.025*self.rng.normal(size=len(t)))*env(t,length,.055,release)
         self.write(at,wave_,vol,pan)
 
     def drum(self, at, kind, vol, pan=0):
-        duration={"kick":.42,"wood":.115,"tick":.07,"frame":.23,"boom":.62}[kind]
+        duration={"kick":.42,"wood":.115,"tick":.07,"frame":.23,"boom":.62,"taiko":.68,"snare":.22,"rattle":.36,"metal":.55}[kind]
         t=np.arange(round(duration*SR))/SR
         noise=self.rng.normal(size=len(t))
         if kind in ("kick","boom"):
@@ -69,6 +101,16 @@ class Score:
             y=(np.sin(TAU*726*t)+.3*np.sin(TAU*1243*t)+.20*noise)*np.exp(-t*60)
         elif kind=="tick":
             y=(noise-np.r_[0,noise[:-1]])*.35*np.exp(-t*95)
+        elif kind=="taiko":
+            phase=TAU*(72*t+96*.045*(1-np.exp(-t/.045)))
+            y=(.62*np.sin(phase)+.28*np.sin(phase*1.55)*np.exp(-t*9)+.13*np.sin(phase*2.14)*np.exp(-t*16)+.17*noise*np.exp(-t*48))*np.exp(-t*7.8)
+        elif kind=="snare":
+            grain=np.convolve(noise,np.ones(4)/4,mode="same")
+            y=(.47*noise+.32*grain+.24*np.sin(TAU*183*t)*np.exp(-t*28))*np.exp(-t*19)
+        elif kind=="rattle":
+            y=(noise-np.r_[0,noise[:-1]])*.36*np.exp(-t*12)*(.65+.35*np.cos(TAU*42*t))
+        elif kind=="metal":
+            y=sum(a*np.sin(TAU*f*t)*np.exp(-t*d) for a,f,d in [(.4,288,8),(.27,633,11),(.16,979,16),(.08,1471,20)])
         else:
             y=(.6*np.sin(TAU*188*t)+.24*np.sin(TAU*293*t)+.25*noise)*np.exp(-t*21)
         y*=np.minimum(1,t/.003)
@@ -96,98 +138,104 @@ class Score:
                             str(OUT/filename)],check=True)
         print(filename,round(self.length/SR,2),"s",round(20*np.log10(np.sqrt(np.mean(self.mix**2))),1),"dB RMS")
 
-# Day — an original folk/chamber theme in D major, with a gentle lute ostinato,
-# alternating phrases and a warm countermelody. The same four-note motif returns throughout.
+# Original suspense score. A D/E-flat/A-flat/A cell links all four stages.
+# It never resolves into a cheerful major cadence. Each phase has its own pacing.
 def day():
-    s=Score(92,12,42)
-    chords=[
-      (50,[62,66,69,74]),(47,[59,62,66,69]),(43,[59,62,67,71]),(45,[61,64,69,73]),
-      (50,[62,66,69,74]),(42,[57,62,66,69]),(43,[59,62,67,71]),(45,[61,64,69,73]),
-      (47,[59,62,66,69]),(43,[59,62,67,71]),(40,[59,64,67,71]),(45,[61,64,69,73])]
-    melody=[
-      [(0,1,66),(1,.5,69),(1.5,.5,71),(2,1.5,74),(3.5,.5,73)],
-      [(0,1,71),(1,1,69),(2,1.5,66)],
-      [(0,1,67),(1,.5,69),(1.5,.5,71),(2,1,74),(3,1,71)],
-      [(0,1,69),(1,.5,71),(1.5,.5,69),(2,1.5,64)],
-      [(0,1,66),(1,.5,69),(1.5,.5,71),(2,1.5,74)],
-      [(0,1,76),(1,.5,74),(1.5,.5,73),(2,1.5,69)],
-      [(0,1,71),(1,.5,69),(1.5,.5,67),(2,1.5,66)],
-      [(0,1,64),(1,1,66),(2,1.5,69)],
-      [(0,1,74),(1,.5,73),(1.5,.5,71),(2,1.5,69)],
-      [(0,1,67),(1,.5,69),(1.5,.5,71),(2,1.5,74)],
-      [(0,1,76),(1,1,74),(2,1,71),(3,1,67)],
-      [(0,1,69),(1,.5,71),(1.5,.5,73),(2,1.4,74)]]
-    for i,(bass,c) in enumerate(chords):
-        b=4*i
-        s.note(b,1.8,bass,.16,"pizz",-.16);s.note(b+2,1.7,bass+7,.12,"pizz",-.16)
-        for j,k in enumerate([0,1,2,1,3,2,1,2]):
-            s.note(b+j*.5,.40,c[k],.11 if j%2==0 else .074,"lute",-.46)
-        for j,n in enumerate(c[:3]):s.note(b,3.72,n,.023,"strings",.35-j*.15)
-        for at,d,n in melody[i]:
-            s.note(b+at,d,n,.12,"flute",.27)
-            if i%4 in (2,3):s.note(b+at,d*.72,n-12,.036,"mallet",.57)
-        s.drum(b+1,"frame",.035,-.3);s.drum(b+3,"wood",.03,.35)
-        for x in (.5,1.5,2.5,3.5):s.drum(b+x,"tick",.016,.52)
+    # Interrogation, not a peaceful town: sparse felt piano, bass and an uneasy drone.
+    s=Score(84,12,421)
+    harmony=[
+      (38,[50,53,57,63]),(38,[50,53,56,63]),(39,[51,55,58,62]),(33,[49,52,55,63]),
+      (38,[50,53,57,63]),(38,[50,54,56,63]),(34,[50,53,58,61]),(33,[49,52,55,63]),
+      (38,[50,53,56,63]),(39,[51,55,57,62]),(35,[47,53,56,62]),(33,[49,52,55,63])]
+    fragments=[
+      [(0,1.5,62),(2.5,.55,63),(3.25,.52,56)],
+      [(1,1.15,57),(3,.6,53)],
+      [(0.5,1.1,58),(2.25,.65,57),(3.1,.6,51)],
+      [(1,1.6,49),(3,.7,51)],
+      [(0,1.35,62),(1.75,.6,63),(3,.65,57)],
+      [(1,.9,56),(2.75,.9,53)],
+      [(0,1.2,58),(2.5,.7,57)],
+      [(0.75,1.25,55),(3,.65,49)],
+      [(0,1.1,62),(1.6,.5,63),(3.1,.65,56)],
+      [(1,1.4,55),(3,.6,51)],
+      [(0,1.4,59),(2.5,.8,53)],
+      [(1,.9,49),(3,.7,51)]]
+    for i,(bass,chord) in enumerate(harmony):
+        b=i*4
+        s.note(b,3.6,bass,.18,"cello",-.18)
+        s.note(b,3.75,chord[0],.065,"bow",-.43)
+        s.note(b+.15,3.55,chord[2],.049,"bow",.42)
+        s.note(b+1,2.8,chord[3],.038,"scrape",.47)
+        for a,d,n in fragments[i]:s.note(b+a,d,n,.115,"felt",.19)
+        for a,n in ((.75,chord[1]),(2,chord[0]),(3.5,chord[2])):
+            s.note(b+a,.28,n,.075,"stacc",-.45)
+        s.drum(b,"kick",.15);s.drum(b+2.65,"taiko",.065)
+        for a in (.5,1.5,2.5,3.5):s.drum(b+a,"wood",.027,.52)
+        if i in (3,7,11):s.drum(b+3.5,"metal",.054,-.35)
     s.export("day.mp3")
 
-# Night — D minor, sparse low strings, bell fragments, soft heartbeat and slow harmonic turns.
 def night():
-    s=Score(68,8,73)
-    chords=[(38,[50,57,65]),(34,[53,58,62]),(31,[55,58,62]),(33,[52,55,61]),
-            (38,[50,57,64]),(34,[53,58,65]),(31,[55,58,62]),(33,[52,55,61])]
+    # Dark, stalking night: semitone clusters, dissonant drones, heartbeat and faint iron.
+    s=Score(70,8,773)
+    chords=[(38,[50,51,56]),(38,[50,53,56]),(39,[51,55,57]),(33,[49,51,55]),
+            (38,[50,51,56]),(36,[48,49,54]),(39,[51,55,57]),(33,[49,51,56])]
     for i,(bass,c) in enumerate(chords):
-        b=4*i
-        s.note(b,3.7,bass,.18,"cello",-.15)
-        for j,n in enumerate(c):s.note(b,3.8,n,.047,"strings",[-.42,.28,.55][j])
-        for j,n in enumerate((c[0],c[1],c[2],c[1])):s.note(b+j,.7,n,.07,"pizz",-.37)
-        if i%2==0:
-            for at,d,n in ((.5,.7,65),(1.75,.64,69),(2.75,.8,70)):s.note(b+at,d,n,.090,"bell",.40)
-        else:
-            for at,n in ((1,69),(2.5,65),(3.25,64 if i in (3,7) else 62)):
-                s.note(b+at,.55,n,.075,"bell",.35)
-        for beat in (0,2):
-            s.drum(b+beat,"kick",.15);s.drum(b+beat+.23,"kick",.065)
-        s.drum(b+3.5,"tick",.019,.4)
+        b=i*4
+        s.note(b,3.78,bass-12,.13,"bass",0)
+        s.note(b,3.75,bass,.21,"cello",-.25)
+        s.note(b,3.72,c[0],.075,"bow",-.48)
+        s.note(b+.18,3.55,c[1],.063,"scrape",.50)
+        s.note(b+.72,2.88,c[2],.085,"scrape",.22)
+        for a,n in ((.65,c[0]),(2.35,c[2]),(3.25,c[1])):
+            s.note(b+a,.33,n,.05,"stacc",-.32)
+        # An irregular threatening double impact; no bright melodic arpeggio.
+        for beat in (0,2.1):
+            s.drum(b+beat,"taiko",.21);s.drum(b+beat+.23,"kick",.11)
+        s.drum(b+1.38,"metal",.048,.59);s.drum(b+3.6,"rattle",.035,-.45)
+        if i%2==1:
+            s.note(b+2.8,1.05,c[1]+12,.045,"scrape",-.65)
     s.export("night.mp3")
 
-# Vote — increasingly busy pizzicato with a ticking clock and syncopated frame drum.
 def vote():
-    s=Score(116,8,91)
-    chords=[(38,[50,53,57,62]),(41,[53,57,60,65]),(43,[55,58,62,67]),(33,[49,52,55,57]),
-            (38,[50,53,57,62]),(46,[50,53,58,62]),(43,[55,58,62,67]),(33,[49,52,55,57])]
+    # Time pressure: asymmetric repeated notes, urgent bowed stabs and pounding toms.
+    s=Score(122,8,919)
+    chords=[(38,[50,51,56,57]),(38,[50,53,56,57]),(39,[51,55,57,62]),(33,[49,51,55,61]),
+            (38,[50,51,56,57]),(34,[50,53,56,58]),(39,[51,55,57,62]),(33,[49,51,55,61])]
     for i,(bass,c) in enumerate(chords):
-        b=4*i
-        for beat in (0,1.5,2,3.5):s.note(b+beat,.46,bass+(7 if beat==3.5 else 0),.17,"pizz",-.20)
-        for j,k in enumerate([0,2,1,2,0,3,2,1]):
-            s.note(b+j*.5,.34,c[k],.095 if j%2==0 else .060,"pizz",-.49)
-        for j,beat in enumerate((0,.75,1.5,2.5,3.25)):
-            if i%2==0: n=[65,69,70,69,65][j]
-            else:n=[64,65,69,67,64][j]
-            s.note(b+beat,.26,n,.062,"mallet",.44)
-        for beat in (0,2):s.drum(b+beat,"kick",.12)
-        for beat in (1,3):s.drum(b+beat,"frame",.09,-.18)
-        for j in range(8):s.drum(b+j*.5,"wood" if j%2==0 else "tick",.036 if j%2==0 else .022,.52 if j%2==0 else -.5)
+        b=i*4
+        for j,a in enumerate((0,.75,1.5,2,2.75,3.5)):
+            s.note(b+a,.38,bass if j%3!=2 else bass+12,.17,"bass",-.09)
+        for j,k in enumerate([0,1,0,2,0,1,3,2]):
+            s.note(b+j*.5,.29,c[k],.115 if j%2==0 else .085,"stacc",-.42)
+            if j in (1,4,7):s.note(b+j*.5,.23,c[(k+2)%4]+12,.043,"stacc",.47)
+        s.note(b,3.75,c[2],.046,"scrape",.31)
+        for a in (0,1.5,2.75,3.5):s.drum(b+a,"taiko",.15 if a==0 else .10)
+        for a in (1,3):s.drum(b+a,"snare",.105,.16)
+        for j in range(8):s.drum(b+j*.5,"wood" if j%2==0 else "tick",.038,.52 if j%2==0 else -.52)
+        if i in (3,7):
+            for j in range(4):s.drum(b+3+j*.25,"frame",.045+j*.029,-.3+j*.2)
     s.export("vote.mp3")
 
-# Judgment — slow suspenseful pedal and dramatic low impacts, with a small bell motif
-# that leaves space for the actual coin-toss sound effect.
 def judgment():
-    s=Score(80,8,117)
-    chords=[(38,[50,53,57]),(38,[50,55,58]),(34,[46,53,57]),(33,[45,52,55]),
-            (38,[50,53,57]),(39,[51,55,58]),(34,[46,53,58]),(33,[45,52,61])]
+    # The most oppressive cue: ominous low brass, tension swell and heavy ceremonial drums.
+    s=Score(88,8,1171)
+    chords=[(38,[50,51,56,57]),(38,[50,53,56,63]),(39,[51,55,57,62]),(33,[49,51,55,61]),
+            (38,[50,51,56,57]),(39,[51,54,57,62]),(34,[50,53,56,58]),(33,[49,51,55,63])]
     for i,(bass,c) in enumerate(chords):
-        b=4*i
-        s.note(b,3.8,bass,.20,"cello",-.26)
-        for j,n in enumerate(c):s.note(b,3.5,n,.058,"strings",[-.46,.1,.5][j])
-        for a in (0,1,2,3):
-            s.note(b+a,.48,c[a%3],.075,"pizz",.26)
-            s.drum(b+a+.48,"wood",.032,.5)
-        for a,n in ((.5,65),(1.5,69),(2.5,70 if i%2==0 else 67)):
-            s.note(b+a,.52,n,.068,"bell",.43)
-        s.drum(b,"boom",.20)
-        s.drum(b+2.5,"kick",.10)
+        b=i*4
+        s.note(b,3.7,bass-12,.125,"bass")
+        s.note(b,3.7,bass,.155,"brass",-.16)
+        s.note(b,3.6,c[0],.078,"bow",-.45)
+        s.note(b+.35,3.4,c[1],.062,"scrape",.48)
+        s.note(b+.8,2.8,c[2],.085,"scrape",.26)
+        for a,n in ((.05,c[0]),(1.55,c[2]),(2.8,c[1])):
+            s.note(b+a,.34,n,.12,"brass",.40)
+        for a in (0,1.5,2.5):s.drum(b+a,"taiko",.25 if a==0 else .15)
+        for a in (.75,1.75,2.75,3.25):s.drum(b+a,"wood",.033,.50)
+        s.drum(b+2,"metal",.055,-.42)
         if i in (3,7):
-            for j in range(4):s.drum(b+3+j*.25,"frame",.045+j*.012,-.25+j*.15)
+            s.note(b+2.5,1.4,c[3],.045,"scrape",.3)
+            for j in range(6):s.drum(b+2.5+j*.25,"snare",.045+j*.016,-.28+j*.1)
     s.export("judgment.mp3")
 
 if __name__=="__main__":

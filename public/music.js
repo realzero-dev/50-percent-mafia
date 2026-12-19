@@ -15,7 +15,7 @@
   const cache=new Map(),loading=new Map(),voices=new Set(),failed=new Map();
   let desired=null,revision=0,current=null,pending=null;
   const load=loader||async function(key){
-   const response=await fetch(TRACKS[key],{cache:'force-cache'});
+   const response=await fetch(TRACKS[key]+'?v=0.5.15',{cache:'force-cache'});
    if(!response.ok)throw Error('Music unavailable');
    return ctx.decodeAudioData(await response.arrayBuffer());
   };
