@@ -31,13 +31,27 @@ test('mafia self-attack does not bypass failed rolls, other-role restrictions or
  act(r,0,0);act(r,1,0);act(r,2,0);g.resolveNight(r);
  assert(a.alive&&gate.alive); // both attack and mad doctor redirected to gate
 });
-test('uncontacted hacker retains mafia victory affiliation independently of police and counts',()=>{
- for(const winner of ['시민','마피아']){
-  const r=fixture(['mafia','hacker','zombie','doctor','police','mayor']);const [m,h,z,d,p,y]=r.players;
-  assert(!h.contacted&&!g.countedMafia(h));assert(g.mafiaSide(h));
-  if(winner==='시민')m.alive=false;else{z.turned=true;d.alive=p.alive=y.alive=false;}
-  assert(g.endIfWin(r));const v=g.state(r,h);assert.equal(v.winner,winner);assert.equal(v.me.team,'마피아');assert.equal(v.me.team===v.winner,winner==='마피아');
+test('both assistants follow mafia victory allegiance regardless of contact or survival',()=>{
+ for(const role of ['hacker','zombie'])for(const contacted of [false,true])for(const surviving of [false,true])for(const winner of ['시민','마피아']){
+  const r=fixture(['mafia',role,'doctor','police','mayor']);const [m,a,d,p,y]=r.players;
+  a.contacted=role==='hacker'&&contacted;a.turned=role==='zombie'&&contacted;a.alive=surviving;
+  assert(g.mafiaSide(a));assert.equal(g.countedMafia(a),contacted);
+  if(winner==='시민'){m.alive=false;if(contacted&&surviving){assert(!g.endIfWin(r));a.alive=false;}}
+  else {d.alive=p.alive=y.alive=false;}
+  assert(g.endIfWin(r));const v=g.state(r,a);
+  assert.equal(v.winner,winner);assert.equal(v.me.team,'마피아');assert.equal(v.me.team===v.winner,winner==='마피아');
+  assert.equal(v.players.find(q=>q.id===a.id).team,'마피아');
  }
+});
+test('dormant assistants count with the town for parity and reveal no private ally information',()=>{
+ const r=fixture(['mafia','hacker','zombie','doctor']);const [m,h,z,d]=r.players;
+ d.alive=false;assert(!g.endIfWin(r)); // 1 mafia versus 2 dormant assistants
+ for(const a of [h,z]){
+  const v=g.state(r,a);assert.equal(v.me.team,'마피아');assert.deepEqual(v.me.allies,[]);assert(!v.me.chatChannels.includes('mafia'));assert.equal(v.me.chatChannel,null);
+  assert(!g.state(r,m).me.allies.some(q=>q.id===a.id));
+ }
+ assert(!g.canAct(z));assert(g.canAct(h));
+ h.contacted=true;assert(g.endIfWin(r));assert.equal(r.winner,'마피아');
 });
 test('hacker contact counts only after success; post-contact hack reveals target role',()=>{let r=fixture(['mafia','hacker','police','doctor','mayor','medium']);assert(!g.countedMafia(r.players[1]));act(r,1,0);g.resolveNight(r);assert(g.countedMafia(r.players[1]));assert.equal(r.players[0].hackedNight,0);assert.equal(g.state(r,r.players[1]).me.allies[0].role,'mafia');r.phase='night';r.day=2;act(r,1,2);g.resolveNight(r);assert(r.players[1].inbox.some(x=>x.includes('경찰')));assert.equal(r.players[2].hackedNight,0);assert(!r.players[2].inbox.some(x=>x.includes('해킹당했습니다')));g.tick(r,r.deadline);assert.equal(r.players[2].hackedNight,3);assert(r.players[2].inbox.some(x=>x.includes('해킹당했습니다')))});
 test('hack notification is private until dawn, and next-night probability is 30 exactly once',()=>{let r=fixture(['mafia','hacker','police','doctor','mayor','medium']);act(r,1,2);g.resolveNight(r);assert.equal(r.phase,'nightResult');assert.equal(g.state(r,r.players[2]).me.nextChance,50);assert.equal(g.state(r,r.players[2]).me.chance,50);assert(!r.players[2].effectNotices.length);assert(!r.log.some(x=>x.includes('해킹')));g.tick(r,r.deadline);assert.equal(r.day,2);assert.equal(g.state(r,r.players[2]).me.chance,30);assert.equal(g.state(r,r.players[2]).me.nextChance,30);g.nextNight(r,r.deadline);act(r,2,0);g.resolveNight(r);assert.deepEqual(r.seen,[50,30]);g.tick(r,r.deadline);assert.equal(r.players[2].hackedNight,0);g.nextNight(r,r.deadline);act(r,2,0);g.resolveNight(r);assert.deepEqual(r.seen,[50,30,50])});
@@ -188,7 +202,7 @@ test('police result reveals faction only, privately, including uncontacted hacke
    assert(!r.log.some(x=>x.includes('진영은')));
  }
 });
-test('uncontacted hacker appears citizen to police while retaining actual mafia team; after contact appears mafia',()=>{
+test('hacker appears citizen to police before and after contact while retaining mafia allegiance',()=>{
  const r=fixture(['mafia','police','hacker','doctor','mayor','medium']);
  const [m,p,h]=r.players;
  act(r,1,2);g.resolveNight(r);
@@ -197,24 +211,27 @@ test('uncontacted hacker appears citizen to police while retaining actual mafia 
  g.tick(r,r.deadline);g.nextNight(r,r.deadline);act(r,2,0);g.resolveNight(r);
  assert(h.contacted&&g.countedMafia(h));assert.equal(g.state(r,h).me.team,'마피아');
  g.tick(r,r.deadline);g.nextNight(r,r.deadline);act(r,1,2);g.resolveNight(r);
- assert.equal(p.investigationResults.at(-1).faction,'mafia');
+ assert.equal(p.investigationResults.at(-1).faction,'citizen');
  assert.equal(p.investigationResults[0].faction,'citizen');
 });
-test('same-night hacker contact is reflected in police result regardless of seat order; failed contact is not',()=>{
+test('hacker remains citizen to police on the night of successful or failed contact in either seat order',()=>{
  for(const roles of [['mafia','police','hacker','doctor','mayor','medium'],['mafia','hacker','police','doctor','mayor','medium']]){
   for(const contact of [true,false]){
    const r=fixture(roles,[true,contact]),pi=roles.indexOf('police'),hi=roles.indexOf('hacker');
    act(r,pi,hi);act(r,hi,0);g.resolveNight(r);
    assert.equal(r.players[hi].contacted,contact);
-   assert.equal(r.players[pi].investigationResults.at(-1).faction,contact?'mafia':'citizen');
+   assert.equal(r.players[pi].investigationResults.at(-1).faction,'citizen');
   }
  }
 });
-test('police sees zombie as mafia immediately after same-night conversion',()=>{
+test('police sees zombie as citizen before contact and mafia immediately after its lethal attack conversion',()=>{
  const r=fixture(['mafia','police','zombie','doctor','mayor','medium']);
- act(r,0,2);act(r,1,2);g.resolveNight(r);
+ act(r,1,2);g.resolveNight(r);
+ assert(!r.players[2].turned);assert.equal(r.players[1].investigationResults.at(-1).faction,'citizen');
+ g.tick(r,r.deadline);g.nextNight(r,r.deadline);act(r,0,2);act(r,1,2);g.resolveNight(r);
  assert(r.players[2].turned);assert.equal(r.players[1].investigationResults.at(-1).faction,'mafia');
 });
+
 test('medium only receives a private deceased player role after a successful action; failures do not reveal',()=>{
  const r=fixture(['mafia','medium','police','doctor','mayor','hacker']);
  const m=r.players[1],t=r.players[5];t.alive=false;

@@ -2,9 +2,9 @@
 const {randomInt,randomBytes}=require('node:crypto');
 const ROLES={
  mafia:{name:'마피아',team:'마피아',desc:'밤에 50% 확률로 한 명을 공격합니다. 자신도 공격 대상으로 선택할 수 있습니다.'},
- hacker:{name:'해커',team:'마피아 보조',desc:'50% 확률로 해킹. 대상의 다음 밤 성공률을 30%로 낮춥니다. 마피아를 해킹하면 접선합니다. 접선 전에는 경찰 조사에서 시민으로 표시됩니다. 접선 후 성공한 해킹은 대상 직업도 확인합니다.'},
- zombie:{name:'좀비',team:'시민 → 마피아',desc:'마피아에게 쓰러지면 부활해 마피아 팀으로 전향합니다. 다음 밤부터 50% 확률로 공격합니다.'},
- police:{name:'경찰',team:'시민',desc:'50% 확률로 대상의 진영을 조사합니다. 미접선 해커와 잠복 좀비는 시민으로 판정됩니다.'},
+ hacker:{name:'해커',team:'마피아 보조',desc:'50% 확률로 해킹. 대상의 다음 밤 성공률을 30%로 낮춥니다. 마피아를 해킹하면 접선합니다. 처음부터 마피아팀이며, 접선 이후 인원수에 포함됩니다. 경찰에게는 항상 시민으로 표시됩니다. 접선 후 성공한 해킹은 대상 직업도 확인합니다.'},
+ zombie:{name:'좀비',team:'마피아 보조',desc:'처음부터 마피아팀이지만 잠복 중에는 공격할 수 없고 인원수에 포함되지 않습니다. 마피아의 치명적 공격을 받으면 부활하여 접선하고 다음 밤부터 50% 확률로 공격합니다. 경찰에게는 접선 전 시민, 접선 후 마피아로 표시됩니다.'},
+ police:{name:'경찰',team:'시민',desc:'50% 확률로 대상의 마피아 여부를 조사합니다. 해커는 항상 시민, 좀비는 접선 전 시민·접선 후 마피아로 판정됩니다.'},
  doctor:{name:'의사',team:'시민',desc:'50% 확률로 지정한 대상의 밤 공격을 막습니다. 자신도 선택할 수 있습니다.'},
  reporter:{name:'기자',team:'시민',desc:'매일 밤 한 번 50% 확률로 취재에 도전합니다. 성공 후 대상을 선택하면 다음 날 직업을 공개하며, 취재 완료 시 게임당 1회 능력이 소모됩니다. 실패하면 다음 날 밤 다시 도전할 수 있습니다.'},
  mad:{name:'미치광이 의사',team:'시민',desc:'50% 발동 시 대상이 공격받았다면 살리고, 공격받지 않았다면 죽입니다. 자신도 선택할 수 있습니다.'},
@@ -43,8 +43,9 @@ function replayDay(r){
  if(!day||day.day!==r.day){day={day:r.day,vote:null,judgment:null,night:null};r.replay.push(day);}
  return day;
 }
-function mafiaSide(p){return p.role==='mafia'||p.role==='hacker'||(p.role==='zombie'&&p.turned)}
-function policeSeesMafia(p){return mafiaSide(p)&&(p.role!=='hacker'||p.contacted)}
+// Actual victory allegiance, police result, and parity/chat eligibility are distinct.
+function mafiaSide(p){return ['mafia','hacker','zombie'].includes(p.role)}
+function policeSeesMafia(p){return p.role==='mafia'||(p.role==='zombie'&&p.turned)}
 function countedMafia(p){return p.role==='mafia'||(p.role==='hacker'&&p.contacted)||(p.role==='zombie'&&p.turned)}
 function newPlayer(name){return {id:id(),token:token(),name,role:null,ready:false,alive:true,inbox:[],contacted:false,contactNotices:[],investigationResults:[],effectNotices:[],turned:false,hackedNight:0,voteBlockedDay:0,used:false,rollResult:null,bot:false,lastSeen:Date.now()}}
 function newRoom(code,name,now=Date.now(),roll=chance=>randomInt(100)<chance){let p=newPlayer(name);return {code,host:p.id,players:[p],phase:'lobby',day:0,deadline:0,settings:{day:90,vote:30,night:45,judgment:20},roles:null,log:['대기실이 열렸습니다.'],replay:[],chat:[],actions:new Map(),nightRolls:new Map(),votes:new Map(),timeAdjustments:new Map(),judgment:null,voteReport:null,pendingNewspaper:null,newspaper:null,pendingMorning:null,morningReport:null,resultId:null,winner:null,practice:null,roll,updated:now}}
@@ -145,7 +146,7 @@ function resolveNight(r,now=Date.now()){
  // Resolve final deaths simultaneously; a zombie turns only after an unprevented Mafia attack.
  const falling=new Set(),converted=new Set();for(const p of alive(r)){if(madKills.has(p.id)||(hit.has(p.id)&&!saves.has(p.id)))falling.add(p.id)}
  for(const p of alive(r))if(falling.has(p.id)){
-   if(p.role==='zombie'&&!p.turned&&attacks.some(a=>a.p.role==='mafia'&&a.t.id===p.id)&&!saves.has(p.id)&&!madKills.has(p.id)){p.turned=true;p.alive=true;converted.add(p.id);const m=attacks.find(a=>a.p.role==='mafia'&&a.t.id===p.id).p;recordContact(r,p,m,'zombie');note(p,'좀비로 부활했습니다. 다음 밤부터 마피아 팀으로 공격할 수 있습니다.');note(m,`${p.name}님이 좀비로 전향했습니다.`);falling.delete(p.id)}
+   if(p.role==='zombie'&&!p.turned&&attacks.some(a=>a.p.role==='mafia'&&a.t.id===p.id)&&!saves.has(p.id)&&!madKills.has(p.id)){p.turned=true;p.alive=true;converted.add(p.id);const m=attacks.find(a=>a.p.role==='mafia'&&a.t.id===p.id).p;recordContact(r,p,m,'zombie');note(p,'좀비로 부활하고 마피아와 접선했습니다. 다음 밤부터 공격할 수 있습니다.');note(m,`${p.name}님이 좀비로 부활해 접선했습니다.`);falling.delete(p.id)}
    else {p.alive=false;}
  }
  // Only reporting requires the actor to survive. Other committed night effects, including resurrection, remain valid.
@@ -167,7 +168,7 @@ function resolveNight(r,now=Date.now()){
    replayRows.get(guard.p.id).outcome=labels.length?'대신 받은 효과: '+[...new Set(labels)].join(' · '):'대신 받은 효과 없음';
  }
  // Information, hacking, contact, and resurrection are retained even if the actor dies. Reporting requires survival.
- // Resolve contacts before investigations: a successful same-night contact is visible regardless of seat order.
+ // Resolve contacts before investigations for consistent information ordering. Police detects active attackers, not the hacker.
  for(const a of [...applied.filter(a=>a.p.role==='hacker'),...applied.filter(a=>a.p.role!=='hacker')]){const {p,t}=a,row=replayRows.get(p.id);if(p.role==='hacker'){
    if(t.role==='mafia'){
      if(!p.contacted){

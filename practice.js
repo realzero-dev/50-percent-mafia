@@ -10,11 +10,11 @@ const knownTeam=(v,p)=>{
   if(msg===p.name+'님의 진영은 마피아입니다.')return '마피아';
   if(msg===p.name+'님의 진영은 시민입니다.')return '시민';
   const prefix='해킹 정보: '+p.name+'님의 직업은 ';
-  if(msg.startsWith(prefix)){const role=Object.values(g.ROLES).find(x=>msg===prefix+x.name+'입니다.');if(role&&role.team!=='시민 → 마피아')return role.team.startsWith('마피아')?'마피아':'시민'}
+  if(msg.startsWith(prefix)){const role=Object.values(g.ROLES).find(x=>msg===prefix+x.name+'입니다.');if(role)return role.team.startsWith('마피아')?'마피아':'시민'}
  }
  for(let i=v.log.length-1;i>=0;i--){
   const prefix='기자의 취재 결과: '+p.name+'님의 직업은 ';
-  if(v.log[i].startsWith(prefix)){const role=Object.values(g.ROLES).find(x=>v.log[i]===prefix+x.name+'.');if(role&&role.team!=='시민 → 마피아')return role.team.startsWith('마피아')?'마피아':'시민'}
+  if(v.log[i].startsWith(prefix)){const role=Object.values(g.ROLES).find(x=>v.log[i]===prefix+x.name+'.');if(role)return role.team.startsWith('마피아')?'마피아':'시민'}
  }
  return null;
 };
