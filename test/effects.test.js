@@ -1,10 +1,10 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fx=require('../public/effects'),g=require('../game');
-test('all twelve roles have distinct presentation shapes and authorized sound cues',()=>{
+test('all thirteen roles have distinct presentation shapes and authorized sound cues',()=>{
  assert.deepEqual(Object.keys(fx.roles).sort(),Object.keys(g.ROLES).sort());
- assert.equal(new Set(Object.values(fx.roles).map(r=>r.shape)).size,12);
- assert.equal(new Set(Object.values(fx.roles).map(r=>r.sound)).size,12);
+ assert.equal(new Set(Object.values(fx.roles).map(r=>r.shape)).size,13);
+ assert.equal(new Set(Object.values(fx.roles).map(r=>r.sound)).size,13);
  const sound=require('node:fs').readFileSync(require.resolve('../public/sound.js'),'utf8');
  for(const role of Object.values(fx.roles))assert(sound.includes(role.sound+':'));
 });
@@ -15,14 +15,14 @@ test('ability cinematic requires viewer-owned success, live eligible actor and v
  for(const [patch,act,data] of [
   [{},'night',{target:null}],[{},'night',{target:'wrong'}],[{},'vote',{target:'t'}],
   [{alive:false},'night',{target:'t'}],[{canNight:false},'night',{target:'t'}],[{nightRoll:{success:false}},'night',{target:'t'}],
-  [{role:'zombie',turned:false},'night',{target:'t'}],[{role:'mayor'},'night',{target:'t'}]
+  [{role:'zombie',turned:false},'night',{target:'t'}],[{role:'mayor'},'night',{target:'t'}],[{role:'vigilante'},'night',{target:'t'}]
  ])assert.equal(fx.abilityCue({...state,me:{...state.me,...patch}},act,data),null);
  assert.equal(fx.abilityCue({...state,phase:'day'},'night',{target:'t'}),null);
  assert.equal(fx.abilityCue({...state,me:{...state.me,role:'zombie',turned:true}},'night',{target:'t'}).shape,'claw');
 });
 test('every night action cue restores the original role-specific message and no extra outcome modal',()=>{
  const fs=require('node:fs'),p={id:'t',name:'target'};
- for(const role of Object.keys(fx.roles).filter(r=>r!=='mayor')){
+ for(const role of Object.keys(fx.roles).filter(r=>!['mayor','vigilante'].includes(r))){
   const s={code:'A',day:2,phase:'night',players:[p],me:{role,turned:true,alive:true,canNight:true,nightRoll:{success:true},targets:['t']}};
   const cue=fx.abilityCue(s,'night',{target:'t'});assert.equal(cue.title,fx.roles[role].title);assert(!/치료 성공|살해 성공|사망|대상 생존/.test(cue.title));
  }
@@ -76,8 +76,8 @@ test('real server views only animate the public roster after night result and ne
 test('12 illustrated role icons use distinct atlas cells and the role-keyed presentation is wired to private and revealed views',()=>{
  const fs=require('node:fs'),path=require('node:path'),css=fs.readFileSync(require.resolve('../public/style.css'),'utf8'),app=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
  const keys=[...css.matchAll(/\.role-icon\[data-role-icon="([a-z]+)"\]\{--role-x:([\d.]+)%;--role-y:([\d.]+)%\}/g)];
- assert.deepEqual(keys.map(x=>x[1]).sort(),Object.keys(g.ROLES).sort());
- assert.equal(new Set(keys.map(x=>x[2]+','+x[3])).size,12);
+ assert.deepEqual(keys.map(x=>x[1]).sort(),Object.keys(g.ROLES).filter(r=>r!=='vigilante').sort());
+ assert.equal(new Set(keys.map(x=>x[2]+','+x[3])).size,12);assert(css.includes('.role-icon[data-role-icon="vigilante"]{'));
  assert(css.includes('background-size:var(--role-atlas-size,400% 400%)')&&css.includes('url("/role-icons.webp")'));
  const image=fs.readFileSync(path.join(__dirname,'../public/role-icons.webp'));
  assert.equal(image.toString('ascii',0,4),'RIFF');assert.equal(image.toString('ascii',8,12),'WEBP');

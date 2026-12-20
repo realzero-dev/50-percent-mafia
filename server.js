@@ -12,6 +12,17 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
  if(req.method==='GET'&&assets[pathname]){const [f,mime]=assets[pathname];res.writeHead(200,{'Content-Type':mime,'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache','Content-Security-Policy':"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});return res.end(fs.readFileSync(path.join(publicDir,f)))}
  if(req.method==='GET'&&pathname==='/health')return json(res,200,{ok:true});
  if(req.method==='GET'&&pathname==='/api/roles')return json(res,200,g.ROLES);
+ if(req.method==='GET'&&pathname==='/api/duel'){
+  const {r,p}=auth(req);let view=g.duelView(r,p);
+  // Long-poll to the signal so both participants receive the same server event
+  // promptly rather than waiting for their independent 900ms world refresh.
+  if(view&&['intro','wait'].includes(view.stage)){
+   const due=view.stage==='intro'?r.duel.readyAt:r.duel.signalAt;
+   await new Promise(ok=>setTimeout(ok,Math.max(0,Math.min(6500,due-Date.now()))));
+   g.tick(r);view=g.duelView(r,p);
+  }
+  return json(res,200,{duel:view});
+ }
  if(req.method==='GET'&&pathname==='/api/state'){const {r,p}=auth(req);return json(res,200,g.state(r,p))}
  if(req.method!=='POST'||pathname!=='/api/action')return json(res,404,{error:'페이지를 찾을 수 없습니다.'});
  const data=await body(req),a=data.action;let r,p;
@@ -19,7 +30,7 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
  if(a==='join'){const look=data.appearance==null?null:g.validateAppearance(data.appearance);r=rooms.get(String(data.code||'').trim().toUpperCase());g.requireThat(r,'존재하지 않는 방입니다.');p=g.join(r,cleanName(data.name));if(look)p.appearance=look;return json(res,200,{code:r.code,token:p.token,state:g.state(r,p)})}
  ({r,p}=auth(req));const now=Date.now();
  switch(a){case 'appearance':g.setAppearance(r,p,data.appearance);break;case 'practiceRestart':host(r,p);practice.restart(r,now);break;case 'settings':host(r,p);g.requireThat(r.phase==='lobby','대기실에서만 설정할 수 있습니다.');g.validateRoles(data.roles,r.players.length);const settings={};for(const [k,min,max] of [['day',20,300],['vote',10,120],['night',10,120],['judgment',10,60]]){const v=Number(data.settings?.[k]);g.requireThat(Number.isInteger(v)&&v>=min&&v<=max,'시간 설정 범위를 확인하세요.');settings[k]=v}r.roles=[...data.roles];r.settings=settings;break;
- case 'ready':g.requireThat(r.phase==='lobby','대기실에서만 준비할 수 있습니다.');g.requireThat(typeof data.ready==='boolean','준비 상태를 확인하세요.');p.ready=data.ready;break;case 'start':host(r,p);g.start(r,now);break;case 'beginVote':host(r,p);g.requireThat(r.practice,'온라인 게임에서는 토론 시간이 끝나면 자동으로 투표합니다.');g.beginVote(r,now);break;case 'adjustTime':g.adjustTime(r,p,data.direction,now);break;case 'vote':g.vote(r,p,data.target??null,now);break;case 'rollNight':g.rollNight(r,p,now);break;case 'night':g.submitNight(r,p,data.target??null,now);break;case 'mayor':g.mayor(r,p,data.use===true,now);break;case 'chat':g.chat(r,p,data.message,data.channel);break;case 'reset':host(r,p);if(r.practice)practice.restart(r,now);else g.reset(r);break;case 'leave':leave(r,p);return json(res,200,{ok:true});default:throw Error('알 수 없는 행동입니다.');}
+ case 'ready':g.requireThat(r.phase==='lobby','대기실에서만 준비할 수 있습니다.');g.requireThat(typeof data.ready==='boolean','준비 상태를 확인하세요.');p.ready=data.ready;break;case 'start':host(r,p);g.start(r,now);break;case 'beginVote':host(r,p);g.requireThat(r.practice,'온라인 게임에서는 토론 시간이 끝나면 자동으로 투표합니다.');g.beginVote(r,now);break;case 'adjustTime':g.adjustTime(r,p,data.direction,now);break;case 'vote':g.vote(r,p,data.target??null,now);break;case 'rollNight':g.rollNight(r,p,now);break;case 'night':g.submitNight(r,p,data.target??null,now);break;case 'duelFire':g.duelFire(r,p,data.duelId,data.cueToken,now);break;case 'mayor':g.mayor(r,p,data.use===true,now);break;case 'chat':g.chat(r,p,data.message,data.channel);break;case 'reset':host(r,p);if(r.practice)practice.restart(r,now);else g.reset(r);break;case 'leave':leave(r,p);return json(res,200,{ok:true});default:throw Error('알 수 없는 행동입니다.');}
  return json(res,200,{state:g.state(r,p)});
  }catch(e){return json(res,400,{error:e.message||'요청을 처리할 수 없습니다.'})}});
 const timer=setInterval(()=>{const now=Date.now();for(const [code,r] of rooms){if(now-r.updated>3*60*60*1000){rooms.delete(code);continue}g.tick(r,now);practice.tick(r,now);if(!r.practice&&!r.players.some(p=>p.id===r.host&&now-p.lastSeen<30000)){const p=r.players.find(p=>now-p.lastSeen<12000);if(p)r.host=p.id}}},500);timer.unref();

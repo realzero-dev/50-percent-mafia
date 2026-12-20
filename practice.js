@@ -5,6 +5,7 @@ const choose=a=>a.length?a[randomInt(a.length)]:null;
 const knownTeam=(v,p)=>{
  if(p.id===v.me.id)return v.me.team;
  if(v.me.allies.some(a=>a.id===p.id))return '마피아';
+ if(v.me.inbox.some(msg=>msg==='결투 승리: '+p.name+'님(마피아)의 공격을 막았습니다.'||msg==='결투 패배: '+p.name+'님(마피아)'))return '마피아';
  for(let i=v.me.inbox.length-1;i>=0;i--){
   const msg=v.me.inbox[i];
   if(msg===p.name+'님의 진영은 마피아입니다.')return '마피아';
@@ -55,6 +56,17 @@ function tick(r,now=Date.now()){
  if(!r.practice||['lobby','ended'].includes(r.phase))return;
  const p=r.practice,key=r.day+':'+r.phase;
  if(p.phaseKey!==key){p.phaseKey=key;p.next=now+1200;p.talked=0;return;}
+ // Bots react to the same public-to-participant cue, never to hidden signalAt.
+ if(r.phase==='nightResult'){
+  if(r.duel&&p.duelId!==r.duel.id){p.duelId=r.duel.id;p.duelReactionAt=null;}
+  const b=r.players.find(b=>b.bot&&g.duelView(r,b,now)?.stage==='signal');
+  if(b){
+   const v=g.duelView(r,b,now);
+   if(p.duelReactionAt==null)p.duelReactionAt=now+randomInt(350,1051);
+   if(now>=p.duelReactionAt)g.duelFire(r,b,v.id,v.cueToken,now);
+  }
+  return;
+ }
  if(now<p.next)return;
  p.next=now+600;
  const aliveBots=r.players.filter(b=>b.bot&&b.alive);
