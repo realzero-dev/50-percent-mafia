@@ -187,14 +187,6 @@ function abilityEffect(m,cue,x,y,z,t,cam){
   case 'coin':m.ring(x,base+.58,z,.64,.09,color,32,.9);break;
  }
 }
-function coin(m,progress,death,camera){
- const tossing=progress!==null,turn=tossing?progress*PI*10:death?PI:0;
- const y=1.65+(tossing?Math.sin(progress*PI)*1.85:0),a=camera+turn;
- const rot=p=>rotation([p[0],p[2],-p[1]],a);
- m.cyl(0,y,0,.57,.57,.13,'#d0a659',28,0,.32,rot);
- m.cyl(...offset(rot([0,.13,0]),0,y,0),.46,.46,.025,'#bd8061',28,0,.35,rot);
- m.cyl(...offset(rot([0,-.025,0]),0,y,0),.46,.46,.025,'#f5da8d',28,0,.38,rot);
-}
 const vert='attribute vec3 aPos;attribute vec3 aNormal;attribute vec4 aColor;uniform mat4 uVP;uniform float uNight;varying vec3 vColor;void main(){vec3 light=normalize(vec3(-.6,1.,.55));float diffuse=.42+.58*abs(dot(normalize(aNormal),light));vec3 day=aColor.rgb*diffuse;vec3 night=day*vec3(.43,.54,.79);vec3 emission=aColor.rgb*(.70+.30*uNight);vColor=mix(mix(day,night,uNight),emission,aColor.a);gl_Position=uVP*vec4(aPos,1.);}';
 const frag='precision mediump float;varying vec3 vColor;void main(){gl_FragColor=vec4(vColor,1.);}';
 function shader(gl,type,source){let s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
@@ -224,8 +216,8 @@ function createScene(canvas,labels,{preview=false,avatarPreview=false,onSelect=(
    if(!cpuCache||cpuCache.key!==key){const image=ctx.createImageData(W,H),pixels=new Uint32Array(image.data.buffer),staticPixels=new Uint32Array(N),staticDepth=new Float32Array(N),dynamicDepth=new Float32Array(N);staticPixels.fill(pixel(...bg.map(v=>Math.round(v*255))));staticDepth.fill(Infinity);raster(village,staticPixels,staticDepth);cpuCache={key,image,pixels,staticPixels,staticDepth,dynamicDepth}}
    const c=cpuCache;c.pixels.set(c.staticPixels);c.dynamicDepth.set(c.staticDepth);raster(data,c.pixels,c.dynamicDepth);ctx.putImageData(c.image,0,0);
  }
- function update(s){if(s&&state&&(villageLayout.isHomePhase(s.phase)!==villageLayout.isHomePhase(state.phase)))zoom=1;const now=performance.now()/1000;if(!s||!state||s.code!==state.code||s.phase==='lobby'||state.phase==='ended'&&s.phase!=='ended')transitions.clear();if(!s||!state||s.code!==state.code||!villageLayout.isHomePhase(s.phase))privateCue=null;for(const p of effects.lifeChanges(state,s))transitions.set(p.id,{time:now});state=s;stateSync=Date.now();movement.update(s,now);if(!labels)return;const ids=new Set(s?.players.map(p=>p.id)||[]);for(const [id,l] of labelMap)if(!ids.has(id)){l.remove();labelMap.delete(id);leaderMap.get(id)?.remove();leaderMap.delete(id);labelSize.delete(id);transitions.delete(id)}for(const p of s?.players||[]){let l=labelMap.get(p.id);if(!l){l=document.createElement('button');l.type='button';l.className='world-label';l.addEventListener('click',()=>onSelect(p.id));const line=document.createElement('span');line.className='home-label-line';line.hidden=true;line.setAttribute('aria-hidden','true');labels.append(line,l);labelMap.set(p.id,l);leaderMap.set(p.id,line)}const home=p.alive&&villageLayout.isHomePhase(s.phase);l.textContent=p.name+(p.id===s.me.id?' (나)':'')+(p.alive?'':' †');l.title=home?p.name+'의 집':p.name;l.dataset.location=home?'home':p.alive?'plaza':'grave'}}
- function labelStyle(){if(!labels||!state)return;for(const p of state.players){const l=labelMap.get(p.id);if(!l)continue;const allowed=state.me.targets.includes(p.id);l.className='world-label'+(effects.isKnownMafia(state,p.id)?' mafia-ally-name':'')+(p.id===state.me.id?' me':'')+(!p.alive?' dead':'')+(allowed?' selectable':'')+(p.id===selection?' selected':'')+(state.phase==='lobby'&&p.ready?' ready':'')+(l.dataset.location==='home'?' home':'');l.disabled=!allowed;l.setAttribute('aria-label',`${p.name}${allowed?' 선택':''}`)}for(const [id,l] of labelMap){labelSize.set(id,{w:l.offsetWidth||80,h:l.offsetHeight||26})}}
+ function update(s){if(s&&s.phase==='judgment'&&(!state||state.code!==s.code||!villageLayout.judgmentTarget(state)))focus=1;if(s&&state&&(villageLayout.isHomePhase(s.phase)!==villageLayout.isHomePhase(state.phase)))zoom=1;const now=performance.now()/1000;if(!s||!state||s.code!==state.code||s.phase==='lobby'||state.phase==='ended'&&s.phase!=='ended')transitions.clear();if(!s||!state||s.code!==state.code||!villageLayout.isHomePhase(s.phase))privateCue=null;for(const p of effects.lifeChanges(state,s))transitions.set(p.id,{time:now});state=s;stateSync=Date.now();movement.update(s,now);if(!labels)return;const ids=new Set(s?.players.map(p=>p.id)||[]);for(const [id,l] of labelMap)if(!ids.has(id)){l.remove();labelMap.delete(id);leaderMap.get(id)?.remove();leaderMap.delete(id);labelSize.delete(id);transitions.delete(id)}for(const p of s?.players||[]){let l=labelMap.get(p.id);if(!l){l=document.createElement('button');l.type='button';l.className='world-label';l.addEventListener('click',()=>onSelect(p.id));const line=document.createElement('span');line.className='home-label-line';line.hidden=true;line.setAttribute('aria-hidden','true');labels.append(line,l);labelMap.set(p.id,l);leaderMap.set(p.id,line)}const home=p.alive&&villageLayout.isHomePhase(s.phase);l.textContent=p.name+(p.id===s.me.id?' (나)':'')+(p.alive?'':' †');l.title=home?p.name+'의 집':p.name;l.dataset.location=home?'home':p.alive?'plaza':'grave'}}
+ function labelStyle(){if(!labels||!state)return;for(const p of state.players){const l=labelMap.get(p.id);if(!l)continue;const allowed=state.me.targets.includes(p.id);l.className='world-label'+(effects.isKnownMafia(state,p.id)?' mafia-ally-name':'')+(p.id===state.me.id?' me':'')+(!p.alive?' dead':'')+(allowed?' selectable':'')+(p.id===selection?' selected':'')+(state.phase==='lobby'&&p.ready?' ready':'')+(l.dataset.location==='home'?' home':'')+(villageLayout.judgmentTarget(state)===p.id?' judgment-target':'');l.disabled=!allowed;l.setAttribute('aria-label',`${p.name}${allowed?' 선택':''}`)}for(const [id,l] of labelMap){labelSize.set(id,{w:l.offsetWidth||80,h:l.offsetHeight||26})}}
  function reset(){angle=.10;zoom=1}
  function zoomBy(f){zoom=clamp(zoom*f,.76,1.85)}
  const pointers=new Map();let pinch=null;
@@ -241,7 +233,21 @@ function createScene(canvas,labels,{preview=false,avatarPreview=false,onSelect=(
  if(gl){gl.clearColor(.075,.13,.115,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.uniformMatrix4fv(vp,false,mat);gl.uniform1f(nightU,0);gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);draw(dynamicBuffer,data.length)}
  else drawCanvas(mat,w,h,dpr,[.075,.13,.115],data);
  return;
- }focus+=(Number(s?.phase==='judgment')-focus)*(reduceMotion.matches?1:1-Math.exp(-dt*2.5));overview+=(Number(!!s&&movement.overview(time))-overview)*(reduceMotion.matches?1:1-Math.exp(-dt*3.8));const plazaH=Math.max(12.7,16.8/aspect),villageH=Math.max(17.6,23.5/aspect),defaultH=preview?villageH:plazaH+(villageH-plazaH)*overview,viewH=defaultH/(preview?1:zoom*(1+focus*.27*(1-overview))),viewW=viewH*aspect;const A=angle+(preview?Math.sin(time*.12)*.14:focus*.13),eye=[Math.sin(A)*20,22.5+overview*.7-focus*4.2,Math.cos(A)*20],mat=mul(ortho(viewW,viewH,.1,90),lookAt(eye,[0,.4+focus*.65+overview*.50,-.45+focus*.45]));if(gl){gl.useProgram(program);gl.uniformMatrix4fv(vp,false,mat);gl.uniform1f(nightU,night);draw(staticBuffer,village.length)}
+ }
+ const trialTarget=villageLayout.judgmentTarget(s),trialActive=!!trialTarget;
+ focus+=(Number(trialActive)-focus)*(reduceMotion.matches?1:1-Math.exp(-dt*4.5));
+ overview+=(Number(!!s&&movement.overview(time))-overview)*(reduceMotion.matches?1:1-Math.exp(-dt*3.8));
+ const plazaH=Math.max(12.7,16.8/aspect),villageH=Math.max(17.6,23.5/aspect),defaultH=preview?villageH:plazaH+(villageH-plazaH)*overview;
+ // Compose the actual podium to the left of the centered public coin. The zoom
+ // preference is preserved outside the trial; the cinematic has its own framing.
+ const framedZoom=zoom+(1-zoom)*focus,trialZoom=mobileZoom.matches?1.10:.72;
+ const viewH=defaultH/(preview?1:framedZoom*(1+focus*trialZoom*(1-overview))),viewW=viewH*aspect;
+ const A=angle+(preview?Math.sin(time*.12)*.14:focus*.13),eye=[Math.sin(A)*20,22.5+overview*.7-focus*4.2,Math.cos(A)*20];
+ const mat=mul(ortho(viewW,viewH,.1,90),lookAt(eye,[0,.4+focus*.65+overview*.50,-.45+focus*.45]));
+ // Move the entire physical plaza, not the character's world position. The
+ // center stage projects to 23% of screen width, clear of the coin card and right drawer.
+ mat[12]-=.54*focus;
+ if(gl){gl.useProgram(program);gl.uniformMatrix4fv(vp,false,mat);gl.uniform1f(nightU,night);draw(staticBuffer,village.length)}
  const m=new Mesh(),count=players.length,doors=new Map(),anchors=[];
  for(let i=0;i<count;i++){
   const p=players[i],slot=villageLayout.slotFor(i,count),home=villageLayout.homes[slot];
@@ -250,7 +256,7 @@ function createScene(canvas,labels,{preview=false,avatarPreview=false,onSelect=(
   doors.set(slot,pose.doorOpen);
   const [x,z]=pose.pos,raised=pose.mode==='judgment'&&Math.hypot(x,z)<1.3,self=s?.me.id===p.id,chosen=selection===p.id;
   let loc=null;
-  if(pose.visible)loc=lifeAvatar(m,p,slot,x,z,pose.heading,time,chosen,self,raised,transitions.get(p.id),pose.moving,reduceMotion.matches);
+  if(pose.visible)loc=lifeAvatar(m,p,slot,x,z,raised&&!pose.moving?A:pose.heading,time,chosen,self,raised,transitions.get(p.id),pose.moving,reduceMotion.matches);
   if(privateCue?.targetId===p.id&&s?.code===privateCue.code&&s.day===privateCue.day&&villageLayout.isHomePhase(s.phase)&&!reduceMotion.matches){
    const t=(time-privateCue.time)/1.85;if(t>=0&&t<1){const hx=p.alive?home.x:x,hz=p.alive?home.z:z,hy=p.alive?home.h+home.h*.46+.55:1.25;abilityEffect(m,privateCue,hx,hy,hz,t,A)}
   }
@@ -269,7 +275,7 @@ function createScene(canvas,labels,{preview=false,avatarPreview=false,onSelect=(
  const packed=villageLayout.isHomePhase(s?.phase)?villageLayout.placeLabels(anchors,w,h):null;
  for(const a of anchors){
   const l=labelMap.get(a.id),line=leaderMap.get(a.id),p=packed?.get(a.id)||{x:clamp(a.x,a.w/2+3,w-a.w/2-3),y:clamp(a.y,a.h+3,h-4),anchorX:a.x,anchorY:a.y};
-  l.style.left=`${p.x}px`;l.style.top=`${p.y}px`;l.style.zIndex=String(Math.round(a.z*10+100));
+  l.style.left=`${p.x}px`;l.style.top=`${p.y}px`;l.style.zIndex=String(a.id===trialTarget?180:Math.round(a.z*10+100));
   if(line){
    const dx=p.anchorX-p.x,dy=p.anchorY-p.y,len=Math.hypot(dx,dy);
    line.hidden=!packed||len<10;
@@ -277,7 +283,15 @@ function createScene(canvas,labels,{preview=false,avatarPreview=false,onSelect=(
   }
  }
  for(const home of villageLayout.homes)houseDoor(m,home,doors.get(home.slot)||0);
- if(s?.phase==='judgment'&&s.judgment){const j=s.judgment,tossing=['initial','reroll'].includes(j.stage),serverNow=s.serverTime+Date.now()-stateSync,progress=tossing?clamp((serverNow-j.stageStartedAt)/Math.max(1,s.deadline-j.stageStartedAt),0,1):null,death=j.stage==='mayor'?j.initialDeath:j.death;coin(m,progress,death,A);if(j.stage==='mayor'||j.stage==='reroll'){const t=clamp((serverNow-j.stageStartedAt)/Math.max(1,s.deadline-j.stageStartedAt),0,1);if(!reduceMotion.matches)abilityEffect(m,effects.roles.mayor,0,.53,0,t,A)}m.ring(0,.451,0,1.42,.12,tossing?'#dfc77c':death?'#eaa48b':'#b6e0a1',36,.5)}const data=new Float32Array(m.data);if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);if(data.length)draw(dynamicBuffer,data.length)}else drawCanvas(mat,w,h,dpr,bg,data)}
+ if(trialActive){
+  const j=s?.phase==='judgment'?s.judgment:null,tossing=!j||['initial','reroll'].includes(j.stage),death=j?.stage==='mayor'?j.initialDeath:j?.death;
+  if(j&&(j.stage==='mayor'||j.stage==='reroll')){
+   const serverNow=s.serverTime+Date.now()-stateSync,t=clamp((serverNow-j.stageStartedAt)/Math.max(1,s.deadline-j.stageStartedAt),0,1);
+   if(!reduceMotion.matches)abilityEffect(m,effects.roles.mayor,0,.53,0,t,A);
+  }
+  m.ring(0,.451,0,1.42,.12,tossing?'#dfc77c':death?'#eaa48b':'#b6e0a1',36,.5);
+ }
+ const data=new Float32Array(m.data);if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);if(data.length)draw(dynamicBuffer,data.length)}else drawCanvas(mat,w,h,dpr,bg,data)}
  requestAnimationFrame(frame);return {update(s){update(s);labelStyle()},select(id){selection=id;labelStyle()},reset,zoomBy,setAppearance(value){previewLook=appearance.normalize(value)},playAbility(cue){if(!preview&&state?.code===cue.code&&state.day===cue.day&&villageLayout.isHomePhase(state.phase))privateCue={...cue,time:performance.now()/1000}},clearAbility(){privateCue=null}};
 }
 window.MafiaScene={create:createScene};

@@ -47,6 +47,21 @@ test('reconnection during night immediately shows home labels and no hidden walk
  m.update(view('day',p,2),30);assert(m.sample('p1',30).moving);assert(!m.sample('p1',30,true).moving);
  assert.deepEqual(m.sample('p1',30,true).pos,v.seatFor(1,4));
 });
+test('only a unique public vote winner walks onto the judgment podium before the coin lands',()=>{
+ const m=v.createMovement(),p=players(4);
+ m.update(view('vote',p,2),0);
+ m.update(view('voteResult',p,2,{voteReport:{kind:'tie',top:[{id:'p1'},{id:'p2'}]}}),1);
+ assert(p.every(q=>m.sample(q.id,1).mode==='plaza'));
+ m.update(view('voteResult',p,2,{voteReport:{kind:'winner',top:[{id:'p1'}]}}),2);
+ assert(m.sample('p1',2).moving);
+ assert.equal(m.sample('p1',2).mode,'judgment');
+ assert.deepEqual(m.sample('p1',5).pos,[0,0]);
+ assert.deepEqual(m.sample('p2',5).pos,v.seatFor(2,4));
+ m.update(view('judgment',p,2,{judgment:{target:'p1',stage:'initial'}}),6);
+ assert.deepEqual(m.sample('p1',6).pos,[0,0]);assert(!m.sample('p1',6).moving);
+ m.update(view('judgment',p,2,{judgment:{target:'p1',stage:'reroll'}}),9);
+ assert.deepEqual(m.sample('p1',9).pos,[0,0]);assert(!m.sample('p1',9).moving);
+});
 test('short landscape nameplate packing keeps 11 clickable buttons in bounds and avoids collisions',()=>{
  const points=v.homes.map((home,i)=>({id:i,x:320+Math.cos(home.theta)*90,y:88+Math.sin(home.theta)*62,w:94,h:30}));
  const packed=[...v.placeLabels(points,640,180).values()];assert.equal(packed.length,11);
@@ -100,6 +115,22 @@ test('scene renders finite 3D geometry and anchors the night labels on houses th
  for(const t of [.1,.45,.9,1.35,1.79,2]){now=start+t;frame(now*1000);}
  assert.equal(buttons.find(b=>b.textContent==='P3 †').dataset.location,'grave');
  assert.equal(buttons.find(b=>b.textContent==='P2').dataset.location,'plaza');
+
+ // The real judgment podium is framed to the left of the centered verdict card.
+ // Verify the actual scene projection on mobile-sized and desktop-sized canvases.
+ const judgment=(stage)=>view('judgment',p,6,{me:{id:'p0',targets:[]},judgment:{target:'p2',stage,stageStartedAt:Date.now(),death:null}});
+ scene.update(judgment('initial'));
+ for(let i=0;i<16;i++){now+=.25;frame(now*1000);}
+ const subject=buttons.find(b=>b.textContent==='P2');
+ assert(subject.className.includes('judgment-target'));
+ assert.equal(subject.style.zIndex,'180');
+ for(const [w,h] of [[800,220],[665,190],[1363,786]]){
+  canvas.clientWidth=w;canvas.clientHeight=h;now+=.25;frame(now*1000);
+  const x=parseFloat(subject.style.left);assert(x>w*.19&&x<w*.27,'subject must stay clear of center card: '+x+' / '+w);
+ }
+ scene.update(judgment('reroll'));now+=.25;frame(now*1000);
+ assert(parseFloat(subject.style.left)<canvas.clientWidth*.27);
+ scene.update(s('day',7));assert(!subject.className.includes('judgment-target'));
 
  // Live wardrobe preview uses the same mesh renderer for all cosmetic combinations.
  const wardrobe=sandbox.window.MafiaScene.create(canvas,null,{avatarPreview:true});

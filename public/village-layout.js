@@ -12,7 +12,14 @@
  function slotFor(index,count){return Math.min(N-1,Math.floor(index*N/Math.max(1,count)))}
  function seatFor(index,count){const h=homes[slotFor(index,count)],r=count<=5?4.1:count<=8?4.55:4.95;return at(h.theta,r)}
  function isHomePhase(phase){return phase==='night'||phase==='nightResult'}
- function modeFor(s,p){return !p.alive?'grave':isHomePhase(s.phase)?'home':s.phase==='judgment'&&s.judgment?.target===p.id?'judgment':'plaza'}
+ // The vote result is already public, giving the chosen player time to walk onto
+ // the platform before the actual coin toss. A tie/abstention never moves anyone.
+ function judgmentTarget(s){
+  if(s?.phase==='judgment')return s.judgment?.target??null;
+  if(s?.phase==='voteResult'&&s.voteReport?.kind==='winner')return s.voteReport.top?.[0]?.id??null;
+  return null;
+ }
+ function modeFor(s,p){return !p.alive?'grave':isHomePhase(s.phase)?'home':judgmentTarget(s)===p.id?'judgment':'plaza'}
  function destination(s,p,index){const slot=slotFor(index,s.players.length),home=homes[slot],mode=modeFor(s,p);
   return {slot,home,mode,pos:mode==='home'?[...home.inside]:mode==='judgment'?[0,0]:seatFor(index,s.players.length)};
  }
@@ -88,6 +95,6 @@
   }
   return out;
  }
- const api={N,R,homes,slotFor,seatFor,isHomePhase,modeFor,destination,createMovement,placeLabels};
+ const api={N,R,homes,slotFor,seatFor,isHomePhase,judgmentTarget,modeFor,destination,createMovement,placeLabels};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.MafiaVillage=api;
 })(typeof window!=='undefined'?window:null);

@@ -1016,3 +1016,11 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
  #game #judgmentOverlay .judgment-heading{font-size:12px}
  #game #judgmentDetail{font-size:10px}
 }
+
+
+/* Keep the real judgment target and their name visible beside the centered coin. */
+#game .world-label.judgment-target{
+ border-color:#ecd18c;background:#392f1ff5;color:#fff0ba;
+ box-shadow:0 2px 10px #000b,0 0 12px #eac06a66
+}
+#game .world-label.judgment-target.mafia-ally-name{color:#ff777d}
