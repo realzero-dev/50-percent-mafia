@@ -424,9 +424,32 @@ function updatePracticeRole(){const id=$('practiceRole').value,r=roles[id],desc=
 $('practiceBtn').onclick=openPractice;$('closePractice').onclick=()=>$('practiceDialog').close();$('practiceRole').onchange=updatePracticeRole;
 $('practiceForm').onsubmit=async e=>{e.preventDefault();$('practiceStart').disabled=true;const ok=await action('practice',{name:$('practiceName').value.trim()||'연습 플레이어',count:Number($('practiceCount').value),role:$('practiceRole').value||null,appearance:savedAppearance});$('practiceStart').disabled=false;if(ok&&$('practiceDialog').open)$('practiceDialog').close()};
 $('practiceRestartBtn').onclick=()=>{if(confirm('현재 연습을 초기화하고 같은 직업·인원으로 다시 시작할까요?'))action('practiceRestart')};
-function guideTab(rolesPage){$('rulesGuide').hidden=rolesPage;$('rolesGuide').hidden=!rolesPage;$('rulesTab').classList.toggle('primary',!rolesPage);$('rolesTab').classList.toggle('primary',rolesPage);$('rulesTab').setAttribute('aria-pressed',String(!rolesPage));$('rolesTab').setAttribute('aria-pressed',String(rolesPage))}
-$('rulesTab').onclick=()=>guideTab(false);$('rolesTab').onclick=()=>guideTab(true);$('mobileHelp').onclick=$('entryGuide').onclick=$('helpBtn').onclick=()=>{guideTab(false);$('help').showModal()};$('rollOkay').onclick=()=>{if(!rollAnimating){$('rollDialog').close();if(s?.me.canNight)mobilePanel('world')}};$('rollDialog').addEventListener('cancel',e=>{if(rollAnimating)e.preventDefault()});$('rollDialog').addEventListener('close',clearRollTimers);$('closeHelp').onclick=()=>$('help').close();$('myRoleBtn').onclick=()=>{showRoleInfo();$('roleDialog').showModal()};$('closeRole').onclick=$('roleOkay').onclick=()=>$('roleDialog').close();$('cameraReset').onclick=()=>world?.reset();$('zoomIn').onclick=()=>world?.zoomBy?.(1.15);$('zoomOut').onclick=()=>world?.zoomBy?.(1/1.15);
-async function initialize(){if(initialized||initializing)return;initializing=true;clearTimeout(retryTimer);try{roles=await request('/api/roles');if(!roles.mafia)throw Error('서버 응답을 확인할 수 없습니다.');$('practiceRole').append(...Object.entries(roles).map(([id,r])=>{const o=el('option',r.name);o.value=id;o.textContent=r.name;return o}));$('roleGuide').replaceChildren(...Object.entries(roles).map(([id,r])=>{const a=el('article'),header=el('div',undefined,'role-guide-header'),copy=el('div',undefined,'role-guide-copy');copy.append(el('strong',r.name),el('div',r.team,'hint'));header.append(roleIcon(id,'role-guide-icon'),copy);a.append(header,el('p',r.desc));return a}));const code=new URL(location.href).searchParams.get('room');if(code)$('code').value=code;try{session=JSON.parse(sessionStorage.getItem('mafia-session'))}catch{}if(session&&(!code||code===session.code))await refresh();else session=null;initialized=true;$('connectionOverlay').hidden=true;setInterval(refresh,900);setInterval(updateClock,250)}catch{retryCount++;$('connectionOverlay').hidden=false;$('connectionHeading').textContent='서버를 깨우고 있습니다';$('connectionMessage').textContent='무료 서버가 재가동 중일 수 있습니다. 연결되면 자동으로 입장 화면이 열립니다.';retryTimer=setTimeout(initialize,Math.min(10000,2500*retryCount))}finally{initializing=false}}
+const guideAbilities={mafia:'밤 공격',hacker:'해킹 · 접선',zombie:'부활 후 공격',police:'마피아 조사',doctor:'공격 방어',reporter:'직업 공개',mad:'치료 또는 살해',medium:'사망자 조사',mayor:'심판 재판정',cleric:'사망자 부활',gate:'밤 효과 대리',thug:'투표권 박탈'};
+function selectGuideRole(id){
+ const r=roles[id];if(!r)return;
+ for(const button of $('roleGuide').children)button.setAttribute('aria-pressed',String(button.dataset.role===id));
+ const header=el('div',undefined,'guide-role-detail-heading'),copy=el('div',undefined,'guide-role-detail-copy');
+ copy.append(el('span',r.team,'guide-role-team'),el('h3',r.name));
+ header.append(roleIcon(id,'role-guide-icon'),copy);
+ const timing=id==='mayor'?'심판 중 · 50%':id==='zombie'?'접선 후 밤 · 50%':'밤 · 기본 50%';
+ $('guideRoleDetail').replaceChildren(header,el('span',timing,'guide-role-timing'),el('p',r.desc));
+ $('guideRoleDetail').dataset.team=r.team==='시민'?'citizen':'mafia';
+}
+function buildRoleGuide(){
+ $('roleGuide').replaceChildren(...Object.entries(roles).map(([id,r])=>{
+  const button=el('button',undefined,'guide-role-choice');button.type='button';button.dataset.role=id;button.setAttribute('aria-pressed','false');
+  const copy=el('span',undefined,'guide-role-choice-copy');copy.append(el('strong',r.name),el('small',guideAbilities[id]||r.team));
+  button.append(roleIcon(id,'guide-role-choice-icon'),copy);button.onclick=()=>selectGuideRole(id);return button;
+ }));selectGuideRole('mafia');
+}
+function guideTab(page){
+ for(const [key,section] of [['rules','rulesGuide'],['roles','rolesGuide'],['details','detailsGuide']]){
+  const active=key===page;$(section).hidden=!active;$(key+'Tab').classList.toggle('primary',active);$(key+'Tab').setAttribute('aria-pressed',String(active));
+ }
+ $('guideContent').scrollTop=0;
+}
+$('rulesTab').onclick=()=>guideTab('rules');$('rolesTab').onclick=()=>guideTab('roles');$('detailsTab').onclick=()=>guideTab('details');$('mobileHelp').onclick=$('entryGuide').onclick=$('helpBtn').onclick=()=>{guideTab('rules');$('help').showModal()};$('rollOkay').onclick=()=>{if(!rollAnimating){$('rollDialog').close();if(s?.me.canNight)mobilePanel('world')}};$('rollDialog').addEventListener('cancel',e=>{if(rollAnimating)e.preventDefault()});$('rollDialog').addEventListener('close',clearRollTimers);$('closeHelp').onclick=()=>$('help').close();$('myRoleBtn').onclick=()=>{showRoleInfo();$('roleDialog').showModal()};$('closeRole').onclick=$('roleOkay').onclick=()=>$('roleDialog').close();$('cameraReset').onclick=()=>world?.reset();$('zoomIn').onclick=()=>world?.zoomBy?.(1.15);$('zoomOut').onclick=()=>world?.zoomBy?.(1/1.15);
+async function initialize(){if(initialized||initializing)return;initializing=true;clearTimeout(retryTimer);try{roles=await request('/api/roles');if(!roles.mafia)throw Error('서버 응답을 확인할 수 없습니다.');$('practiceRole').append(...Object.entries(roles).map(([id,r])=>{const o=el('option',r.name);o.value=id;o.textContent=r.name;return o}));buildRoleGuide();const code=new URL(location.href).searchParams.get('room');if(code)$('code').value=code;try{session=JSON.parse(sessionStorage.getItem('mafia-session'))}catch{}if(session&&(!code||code===session.code))await refresh();else session=null;initialized=true;$('connectionOverlay').hidden=true;setInterval(refresh,900);setInterval(updateClock,250)}catch{retryCount++;$('connectionOverlay').hidden=false;$('connectionHeading').textContent='서버를 깨우고 있습니다';$('connectionMessage').textContent='무료 서버가 재가동 중일 수 있습니다. 연결되면 자동으로 입장 화면이 열립니다.';retryTimer=setTimeout(initialize,Math.min(10000,2500*retryCount))}finally{initializing=false}}
 $('reconnectBtn').onclick=()=>{clearTimeout(retryTimer);initialize()};
 try{world=window.MafiaScene?.create($('worldCanvas'),$('worldLabels'),{onSelect:selectTarget,fallback:$('worldFallback')});window.MafiaScene?.create($('previewCanvas'),null,{preview:true})}catch(e){console.warn('광장 초기화 실패',e);$('worldFallback').hidden=false}
 chatUI=window.MafiaChat.create({action,openPanel:mobilePanel});

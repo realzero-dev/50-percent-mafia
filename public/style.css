@@ -893,3 +893,88 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
 [data-skin="tan"]{--cosmetic-color:#d7a27d}
 [data-skin="bronze"]{--cosmetic-color:#b98062}
 [data-skin="deep"]{--cosmetic-color:#986348}
+
+/* Visual field guide: core flow first, selectable role reference, optional rules. */
+#help[open]{width:min(850px,calc(100vw - 24px));max-width:none}
+#help .guide-tabs{margin:0 0 12px;gap:6px}
+#help .guide-tabs button{min-height:36px;font-size:13px}
+#help :is(.visual-guide,.guide-details-list,.guide-role-grid){gap:8px}
+#help .visual-guide:not([hidden]){display:grid}
+.guide-cycle{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.guide-step{display:flex;min-width:0;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;padding:12px;border:1px solid #5b6d5f;border-radius:11px;background:#20352c}
+.guide-step.guide-vote{background:#392e26;border-color:#8d6b4a}
+.guide-step.guide-night{background:#1e2c37;border-color:#566d87}
+.guide-step.guide-morning{background:#293a2c;border-color:#7a8964}
+.guide-step-heading{display:flex;align-items:center;gap:8px}
+.guide-phase-symbol{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;font-size:23px;font-weight:700;border-radius:9px;background:#ffffff0e;color:#f2d595;line-height:1}
+.guide-step h3{font-size:17px;color:#f5e8ce;margin:0;font-weight:750}
+.guide-step p{font-size:13px;color:#d7e1d5;margin:0;line-height:1.35;word-break:keep-all}
+.guide-step small{color:#c1c8bc;font-size:11px;line-height:1.3}
+.guide-tags,.guide-action-path{display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:12px;color:#e7e2ce}
+.guide-tags>span,.guide-action-path>span:first-child,.guide-action-path>span:last-child{padding:4px 7px;border-radius:5px;background:#ffffff10;border:1px solid #ffffff20}
+.guide-action-path>span:last-child{color:#b9e5be;border-color:#8bb78e66;background:#53815c26}
+.guide-coin-pair{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.guide-coin-pair>span{display:flex;align-items:center;gap:5px;padding:3px 7px 3px 3px;border-radius:18px;background:#10191566;color:#bce9c2;font-size:12px;white-space:nowrap}
+.guide-coin-pair>span:last-child{color:#f2b6a8}
+.guide-coin{display:grid;place-items:center;width:24px;height:24px;flex-shrink:0;border-radius:50%;border:2px solid #e9bd74;background:radial-gradient(circle,#a27f44,#6e512d);color:#fff0b8;font-size:15px;font-style:normal;line-height:1}
+.guide-coin.back{border-color:#d2a396;background:radial-gradient(circle,#8c5549,#534042);color:#ffe3de}
+.guide-win{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.guide-win>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 10px;background:#152921;border:1px solid #4c755c;border-radius:8px;font-size:12px}
+.guide-win>div:last-child{background:#362723;border-color:#7c524a}
+.guide-win strong{color:#a4dbb2;white-space:nowrap}
+.guide-win>div:last-child strong{color:#f0ad9b}
+.guide-win span{color:#dedfd4;word-break:keep-all}
+.guide-role-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:9px;align-items:start}
+.guide-role-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.guide-role-choice{display:flex;align-items:center;justify-content:flex-start;min-width:0;gap:6px;padding:8px 6px;min-height:58px;text-align:left;border:1px solid #607064;background:#25382e;border-radius:8px;color:#edeee2}
+.guide-role-choice[aria-pressed=true]{background:#435340;border-color:#e1c17c;box-shadow:inset 0 0 0 1px #e1c17c}
+.guide-role-choice-icon{width:32px;height:32px;flex:0 0 32px}
+.guide-role-choice-copy{display:grid;gap:3px;min-width:0;line-height:1.15}
+.guide-role-choice-copy strong{font-size:12px;word-break:keep-all}
+.guide-role-choice-copy small{font-size:10px;color:#c2c9ba;word-break:keep-all}
+.guide-role-detail{background:#162b23;border:1px solid #738a6d;border-radius:10px;padding:12px;min-width:0}
+.guide-role-detail[data-team=mafia]{background:#352622;border-color:#9d6b5d}
+.guide-role-detail-heading{display:flex;align-items:center;gap:9px}
+.guide-role-detail-heading h3{margin:3px 0 0;font-size:18px;color:#f7e4bd}
+.guide-role-team,.guide-role-timing{font-size:12px;color:#ebd4a4}
+.guide-role-timing{display:inline-block;background:#ffffff12;border-radius:6px;padding:4px 7px;margin-top:9px}
+.guide-role-detail p{font-size:13px;line-height:1.55;color:#e1e6db;margin:8px 0 0;word-break:keep-all;overflow-wrap:anywhere}
+.guide-details-list:not([hidden]){display:grid}
+.guide-details-list details{background:#21342b;border:1px solid #576c5c;border-radius:8px;font-size:13px}
+.guide-details-list summary{padding:11px 12px;cursor:pointer;font-weight:700;color:#f3dfb9}
+.guide-details-list details>div{padding:0 12px 10px;color:#d6dfd3}
+.guide-details-list p{line-height:1.5;margin:5px 0;font-size:13px}
+@media(orientation:landscape) and (max-height:620px){
+ #help[open]{width:min(850px,calc(100vw - 20px));padding:9px 12px}
+ #help .guide-tabs{margin-bottom:6px}
+ #help .guide-tabs button{min-height:28px;padding:3px 7px;font-size:12px}
+ #help .guide-cycle,#help .visual-guide,#help .guide-role-grid,#help .guide-win{gap:5px}
+ .guide-step{padding:6px 8px;gap:3px}
+ .guide-phase-symbol{width:25px;height:25px;flex-basis:25px;font-size:18px;border-radius:6px}
+ .guide-step-heading{gap:6px}.guide-step h3{font-size:14px}
+ .guide-step p,.guide-tags,.guide-action-path,.guide-coin-pair>span{font-size:11px}
+ .guide-step small{font-size:10px}
+ .guide-tags>span,.guide-action-path>span:first-child,.guide-action-path>span:last-child{padding:2px 5px}
+ .guide-coin-pair{gap:5px}.guide-coin-pair>span{padding:2px 5px 2px 2px}
+ .guide-coin{width:19px;height:19px;font-size:11px}
+ .guide-win>div{padding:5px 7px;gap:4px;font-size:10px}
+ .guide-role-layout{gap:6px;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr)}
+ .guide-role-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .guide-role-choice{min-height:36px;padding:3px 4px;gap:4px}
+ .guide-role-choice-icon{width:25px;height:25px;flex-basis:25px}
+ .guide-role-choice-copy{gap:2px}.guide-role-choice-copy strong{font-size:11px}.guide-role-choice-copy small{font-size:9px}
+ .guide-role-detail{padding:8px}.guide-role-detail-heading{gap:6px}.guide-role-detail-heading h3{font-size:15px}
+ .guide-role-team,.guide-role-timing{font-size:10px}.guide-role-timing{margin-top:5px;padding:3px 5px}
+ .guide-role-detail p{font-size:11px;line-height:1.4;margin-top:5px}
+ .guide-details-list summary{padding:6px 9px;font-size:12px}.guide-details-list p{font-size:12px}
+}
+@media(orientation:portrait) and (max-width:540px){
+ .guide-role-layout{grid-template-columns:1fr}.guide-role-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .guide-role-choice{flex-direction:column;text-align:center;justify-content:center}
+ .guide-role-choice-copy strong{font-size:11px}.guide-role-choice-icon{width:35px;height:35px;flex-basis:35px}
+ .guide-step{padding:9px;gap:5px}.guide-step h3{font-size:14px}
+ .guide-phase-symbol{width:23px;height:23px;flex-basis:23px;font-size:16px}
+ .guide-step p,.guide-win>div,.guide-action-path,.guide-tags{font-size:11px}
+ .guide-coin-pair{gap:3px}.guide-coin-pair>span{font-size:10px}.guide-coin{width:19px;height:19px;font-size:11px}
+ .guide-win>div{align-content:start}
+}
