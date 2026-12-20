@@ -66,7 +66,7 @@ test('scene renders finite 3D geometry and anchors the night labels on houses th
  const children=[],canvas={clientWidth:800,clientHeight:220,width:0,height:0,dataset:{},getContext:()=>gl,addEventListener(){}};
  const labels={append(...nodes){children.push(...nodes)}};
  const document={hidden:false,createElement:()=>({dataset:{},style:{},offsetWidth:85,offsetHeight:28,remove(){},addEventListener(){},setAttribute(){}})};
- const sandbox={window:{MafiaVillage:v,MafiaEffects:require('../public/effects')},document,Math,Float32Array,performance:{now:()=>now*1000},matchMedia:()=>({matches:false}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
+ const sandbox={window:{MafiaVillage:v,MafiaEffects:require('../public/effects'),MafiaAppearance:require('../public/appearance')},document,Math,Float32Array,performance:{now:()=>now*1000},matchMedia:()=>({matches:false}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../public/scene.js'),'utf8'),sandbox);
  const scene=sandbox.window.MafiaScene.create(canvas,labels),p=players(11);
  const s=(phase,day,targets=[])=>view(phase,p,day,{me:{id:'p0',targets}});
@@ -100,5 +100,14 @@ test('scene renders finite 3D geometry and anchors the night labels on houses th
  for(const t of [.1,.45,.9,1.35,1.79,2]){now=start+t;frame(now*1000);}
  assert.equal(buttons.find(b=>b.textContent==='P3 †').dataset.location,'grave');
  assert.equal(buttons.find(b=>b.textContent==='P2').dataset.location,'plaza');
+
+ // Live wardrobe preview uses the same mesh renderer for all cosmetic combinations.
+ const wardrobe=sandbox.window.MafiaScene.create(canvas,null,{avatarPreview:true});
+ const looks=require('../public/appearance'),shapes=new Set();
+ for(const hat of looks.catalog.hat)for(const outfit of looks.catalog.outfit){
+  wardrobe.setAppearance({...looks.defaultFor(0),hat:hat.id,outfit:outfit.id});
+  now+=.2;frame(now*1000);shapes.add(lastMesh);
+ }
+ assert(shapes.size>5,'outfits and hats must actually change the mesh');
 
 });

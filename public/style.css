@@ -837,3 +837,59 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
  #gameResultPlayers .role-icon-mini{width:18px;height:18px;flex-basis:18px}
 }
 @media(orientation:landscape) and (max-width:670px){#game #ribbonEmblem[data-role-icon]{display:inline-block;width:26px;height:26px;flex-basis:26px}}
+
+/* v0.5.32 — character wardrobe: the actual 3D figure beside compact accessible choices. */
+.entry-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.entry .entry-heading h2{margin:0;white-space:nowrap}
+.entry .customize-entry{min-height:34px;min-width:0;padding:7px 10px;font-size:12px;color:#f1d4a0;border-color:#a88c5b;background:#273b30;white-space:nowrap}
+#game .lobby-ribbon{cursor:pointer}
+#game .lobby-ribbon:hover{border-color:#e6c47c}
+#appearanceDialog[open]{width:min(760px,calc(100vw - 24px));max-width:none;padding:18px;box-sizing:border-box}
+.appearance-body{display:grid;grid-template-columns:minmax(145px,.86fr) minmax(0,1.6fr);gap:18px;align-items:stretch}
+.appearance-stage{position:relative;min-height:280px;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;border:1px solid #a88c5b65;border-radius:12px;background:#13231e}
+.appearance-stage canvas{display:block;position:absolute;inset:0;width:100%;height:100%;z-index:0}
+#appearanceSummary{position:relative;z-index:1;margin:auto 6px 7px;padding:5px 10px;font-size:12px;background:#111d18db;border-radius:20px;color:#e7d9ba;text-align:center;pointer-events:none}
+.appearance-controls{display:flex;flex-direction:column;justify-content:center;gap:12px;min-width:0}
+.appearance-controls h3{font-size:13px;margin:0 0 6px;color:#f4dfb9}
+.appearance-options{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.appearance-choice{padding:6px 9px;min-height:34px;border:1px solid #59695c;background:#263b31;color:#e5e6d6;border-radius:7px;font-size:12px;font-weight:650;white-space:nowrap}
+.appearance-choice[aria-pressed=true]{outline:2px solid #f5d285;outline-offset:1px;border-color:#f5d285;background:#50634a;color:#fff3d2}
+.appearance-options.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.appearance-choice.appearance-swatch{min-width:0;min-height:32px;height:32px;padding:0;background:var(--cosmetic-color);border:2px solid #15271f;border-radius:7px}
+.appearance-choice.appearance-swatch[aria-pressed=true]{outline:2px solid #f6dc94;background:var(--cosmetic-color)}
+.appearance-options.skin-swatches .appearance-swatch{width:36px}
+.appearance-footer{flex-shrink:0;display:flex;gap:9px;justify-content:flex-end;padding-top:12px}
+.appearance-footer button{min-height:38px;min-width:96px}
+.appearance-footer .primary{flex:1;max-width:200px}
+#game .player .avatar[data-color]:not([data-color=""]){background:var(--cosmetic-color);color:#19251f}
+@media(max-width:540px) and (orientation:portrait){.appearance-body{grid-template-columns:1fr;gap:10px}.appearance-stage{min-height:200px}.appearance-controls{gap:8px}#appearanceDialog[open]{padding:12px}}
+@media(orientation:landscape) and (max-height:620px){
+ .entry-heading{margin-bottom:3px}.entry .entry-heading h2{margin:0}.entry .customize-entry{font-size:11px;min-height:28px;padding:3px 6px}
+ #appearanceDialog[open]{padding:9px 12px;width:min(760px,calc(100vw - 16px))}
+ .appearance-body{grid-template-columns:minmax(125px,.8fr) minmax(0,1.6fr);gap:10px}
+ .appearance-stage{min-height:0;align-self:stretch}.appearance-controls{gap:6px}
+ .appearance-controls h3{font-size:11px;margin:0 0 3px}
+ .appearance-options{gap:4px}.appearance-options.swatches{grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+ .appearance-choice{padding:4px 6px;min-height:27px;font-size:11px}
+ .appearance-choice.appearance-swatch{min-height:26px;height:26px}
+ .appearance-footer{padding-top:7px}.appearance-footer button{min-height:34px;padding:4px 12px;font-size:12px}
+ #appearanceSummary{font-size:10px;padding:3px 6px;margin-bottom:5px}
+}
+@media(orientation:landscape) and (max-width:600px){.appearance-options.swatches{grid-template-columns:repeat(6,minmax(0,1fr))}.appearance-options.skin-swatches .appearance-swatch{width:29px}}
+[data-color="rust"]{--cosmetic-color:#b95848}
+[data-color="blue"]{--cosmetic-color:#487eaf}
+[data-color="gold"]{--cosmetic-color:#c7a44d}
+[data-color="leaf"]{--cosmetic-color:#6c9858}
+[data-color="violet"]{--cosmetic-color:#8967ad}
+[data-color="orange"]{--cosmetic-color:#d58a4f}
+[data-color="teal"]{--cosmetic-color:#439b8e}
+[data-color="rose"]{--cosmetic-color:#c16a8e}
+[data-color="navy"]{--cosmetic-color:#536a9b}
+[data-color="sand"]{--cosmetic-color:#b79770}
+[data-color="gray"]{--cosmetic-color:#8b9294}
+[data-color="cream"]{--cosmetic-color:#e1d2af}
+[data-skin="porcelain"]{--cosmetic-color:#f0ceb0}
+[data-skin="peach"]{--cosmetic-color:#edc39b}
+[data-skin="tan"]{--cosmetic-color:#d7a27d}
+[data-skin="bronze"]{--cosmetic-color:#b98062}
+[data-skin="deep"]{--cosmetic-color:#986348}

@@ -1,7 +1,7 @@
 'use strict';
 /* Original low-poly scene. Rendering uses WebGL directly; no external assets or engine downloads. */
 (function(){
-const villageLayout=window.MafiaVillage,effects=window.MafiaEffects;
+const villageLayout=window.MafiaVillage,effects=window.MafiaEffects,appearance=window.MafiaAppearance;
 const PI=Math.PI,TAU=PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const rgb=h=>{const v=parseInt(h.replace('#',''),16);return [(v>>16&255)/255,(v>>8&255)/255,(v&255)/255]};
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
@@ -89,10 +89,8 @@ function makeVillage(){const m=new Mesh();m.cyl(0,-.94,0,10.3,10.15,.84,'#4e4d38
  }
  return new Float32Array(m.data)
 }
-const COLORS=['#a65644','#487e9b','#c3a24d','#658756','#8065a0','#cc8050','#418d83','#b06c8d','#657f9b','#b18b68','#857362','#7192aa','#bba754'];
-const SKINS=['#edc39b','#b98062','#d7a27d','#f0ceb0','#986348'];
 function avatar(m,p,i,x,z,angle,time,selected,isMe,raised,walking=false){
- const ca=COLORS[i%COLORS.length],skin=SKINS[i%SKINS.length],a=angle,y=raised?.44:.082;
+ const look=appearance.normalize(p.appearance,i),ca=appearance.option('color',look.color).hex,skin=appearance.option('skin',look.skin).hex,a=angle,y=raised?.44:.082;
  if(walking){m.cyl(x,y-.009,z,.33,.33,.012,'#777362',12)}else{m.cyl(x,y-.004,z,.68,.68,.012,'#686653',18);m.cyl(x,y+.01,z,.55,.55,.018,p.alive?'#8c8b74':'#79786b',18);}
  if(!walking&&(selected||isMe))m.ring(x,y+.033,z,.58,.105,selected?'#ffe4a5':'#cdeaaf',32,.62);
  if(!p.alive){
@@ -115,16 +113,31 @@ function avatar(m,p,i,x,z,angle,time,selected,isMe,raised,walking=false){
  ball(-.36,.74,-stride*.35,.15,.26,.15,ca);ball(.36,.74,stride*.35,.15,.26,.15,ca);
  ball(-.37,.52,.045-stride,.12,.12,.12,skin);ball(.37,.52,.045+stride,.12,.12,.12,skin);
  ball(0,1.31,0,.35,.38,.34,skin);ball(-.34,1.30,.005,.075,.11,.075,skin);ball(.34,1.30,.005,.075,.11,.075,skin);
- const hair=['#59443a','#352d2a','#9a7449','#755039'][i%4];
+ const hair='#59443a';
  ball(0,1.52,-.035,.36,.22,.34,hair);ball(-.26,1.44,-.105,.115,.22,.18,hair);ball(.25,1.44,-.10,.105,.19,.18,hair);
  ball(-.135,1.34,.298,.043,.059,.025,'#26332e');ball(.135,1.34,.298,.043,.059,.025,'#26332e');ball(0,1.21,.326,.075,.075,.042,skin);b(0,1.13,.317,.11,.023,.027,'#955d4e');
- // Appearance variants depend only on seat, never on the private assigned role.
- if(i%4===0){m.cyl(...local(0,1.57,0),.43,.40,.095,ca,11,a);m.cyl(...local(0,1.64,0),.29,.24,.24,ca,11,a);m.cyl(...local(0,1.65,0),.30,.30,.06,'#ddc08c',11,a)}
- else if(i%4===1){ball(0,1.59,0,.375,.22,.37,'#775639');b(0,1.54,.33,.57,.065,.17,'#684a32');b(0,.82,.33,.34,.085,.10,'#e4d4b4')}
- else if(i%4===2){m.cyl(...local(0,1.52,0),.39,.34,.14,'#5d5246',10,a);m.cyl(...local(0,1.66,0),.32,.08,.24,ca,10,a);b(0,.87,.30,.46,.08,.08,'#d4ab64')}
- else {ball(0,1.56,-.03,.37,.19,.33,hair);ball(.18,1.66,-.13,.13,.16,.13,hair);b(0,.92,.35,.55,.10,.07,'#d7d0ba')}
+ // Outfit silhouette and hat are chosen independently of the role or team.
+ if(look.outfit==='coat'){
+  b(-.19,.28,.035,.32,.36,.42,ca);b(.19,.28,.035,.32,.36,.42,ca);
+  b(-.105,.64,.31,.08,.34,.055,'#453c34');b(.105,.64,.31,.08,.34,.055,'#453c34');
+  for(const yy of [.58,.70,.82])ball(0,yy,.365,.035,.035,.025,'#e0bd78');
+ }else if(look.outfit==='cape'){
+  m.cyl(...local(0,.41,-.14),.43,.26,.59,ca,8,a);
+  b(-.26,.89,.14,.22,.14,.33,'#473c36');b(.26,.89,.14,.22,.14,.33,'#473c36');
+  ball(0,.92,.35,.075,.075,.035,'#e5c77f');
+ }else if(look.outfit==='explorer'){
+  for(let j=0;j<5;j++)b(-.19+j*.09,.93-j*.07,.36,.12,.09,.055,'#77543b');
+  b(.32,.44,.14,.19,.27,.26,'#98704b');b(.32,.66,.24,.20,.06,.10,'#cfac74');
+ }else {b(0,.82,.33,.34,.085,.10,'#e4d4b4');}
+ switch(look.hat){
+  case 'brim':m.cyl(...local(0,1.57,0),.48,.43,.095,ca,14,a);m.cyl(...local(0,1.64,0),.29,.24,.24,ca,12,a);m.cyl(...local(0,1.65,0),.30,.30,.06,'#ddc08c',12,a);break;
+  case 'cap':ball(0,1.63,-.02,.39,.18,.37,ca);b(0,1.54,.33,.57,.065,.17,ca);break;
+  case 'point':m.cyl(...local(0,1.54,0),.40,.35,.13,'#5d5246',12,a);m.cyl(...local(0,1.67,0),.34,.025,.35,ca,12,a);break;
+  case 'top':m.cyl(...local(0,1.55,0),.45,.45,.075,'#373b3b',14,a);m.cyl(...local(0,1.62,0),.29,.31,.43,ca,12,a);m.cyl(...local(0,1.63,0),.31,.31,.09,'#d5b46f',12,a);break;
+  default:ball(.18,1.66,-.13,.13,.16,.13,hair);
+ }
  if(p.ready)m.ring(x,y+.052,z,.69,.035,'#c3e5a8',28,.65);
- return [x,base+2.02,z]
+ return [x,base+(look.hat==='top'?2.19:2.07),z]
 }
 // Animated public life changes are built from the actual avatar mesh, never from a role.
 // Tilt/sink the body, grow the tombstone; reverse for a genuine public revival.
@@ -185,9 +198,9 @@ function coin(m,progress,death,camera){
 const vert='attribute vec3 aPos;attribute vec3 aNormal;attribute vec4 aColor;uniform mat4 uVP;uniform float uNight;varying vec3 vColor;void main(){vec3 light=normalize(vec3(-.6,1.,.55));float diffuse=.42+.58*abs(dot(normalize(aNormal),light));vec3 day=aColor.rgb*diffuse;vec3 night=day*vec3(.43,.54,.79);vec3 emission=aColor.rgb*(.70+.30*uNight);vColor=mix(mix(day,night,uNight),emission,aColor.a);gl_Position=uVP*vec4(aPos,1.);}';
 const frag='precision mediump float;varying vec3 vColor;void main(){gl_FragColor=vec4(vColor,1.);}';
 function shader(gl,type,source){let s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
-function createScene(canvas,labels,{preview=false,onSelect=()=>{},fallback=null}={}){
- let gl=null,ctx=null,program=null,ap,an,ac,vp,nightU,staticBuffer,dynamicBuffer;const village=makeVillage();
- try{gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('WebGL unavailable');program=gl.createProgram();gl.attachShader(program,shader(gl,gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl,gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.enable(gl.DEPTH_TEST);ap=gl.getAttribLocation(program,'aPos');an=gl.getAttribLocation(program,'aNormal');ac=gl.getAttribLocation(program,'aColor');vp=gl.getUniformLocation(program,'uVP');nightU=gl.getUniformLocation(program,'uNight');staticBuffer=gl.createBuffer();dynamicBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,staticBuffer);gl.bufferData(gl.ARRAY_BUFFER,village,gl.STATIC_DRAW);canvas.dataset.renderer='webgl'}catch(e){if(gl){const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement}gl=null;ctx=canvas.getContext('2d',{alpha:false});canvas.dataset.renderer='canvas3d';if(!ctx){if(fallback)fallback.hidden=false;return {update(){},select(){},reset(){},zoomBy(){},playAbility(){},clearAbility(){}}}}
+function createScene(canvas,labels,{preview=false,avatarPreview=false,onSelect=()=>{},fallback=null}={}){
+ let gl=null,ctx=null,program=null,ap,an,ac,vp,nightU,staticBuffer,dynamicBuffer;const village=avatarPreview?new Float32Array():makeVillage();let previewLook=appearance.defaultFor(0);
+ try{gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('WebGL unavailable');program=gl.createProgram();gl.attachShader(program,shader(gl,gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl,gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.enable(gl.DEPTH_TEST);ap=gl.getAttribLocation(program,'aPos');an=gl.getAttribLocation(program,'aNormal');ac=gl.getAttribLocation(program,'aColor');vp=gl.getUniformLocation(program,'uVP');nightU=gl.getUniformLocation(program,'uNight');staticBuffer=gl.createBuffer();dynamicBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,staticBuffer);gl.bufferData(gl.ARRAY_BUFFER,village,gl.STATIC_DRAW);canvas.dataset.renderer='webgl'}catch(e){if(gl){const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement}gl=null;ctx=canvas.getContext('2d',{alpha:false});canvas.dataset.renderer='canvas3d';if(!ctx){if(fallback)fallback.hidden=false;return {update(){},select(){},reset(){},zoomBy(){},playAbility(){},clearAbility(){},setAppearance(){}}}}
  const mobileZoom=matchMedia('(orientation: landscape) and (max-height: 620px)'),reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');let state=null,stateSync=0,selection=null,angle=.10,night=0,drag=null,last=0,zoom=1,focus=0,overview=0,privateCue=null;const labelMap=new Map(),leaderMap=new Map(),labelSize=new Map(),transitions=new Map(),movement=villageLayout.createMovement();
  const mock=Array.from({length:7},(_,i)=>({id:'p'+i,name:'',alive:true}));
  function draw(buffer,count){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);for(const [a,n,o] of [[ap,3,0],[an,3,12],[ac,4,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,40,o)}gl.drawArrays(gl.TRIANGLES,0,count/10)}
@@ -217,11 +230,18 @@ function createScene(canvas,labels,{preview=false,onSelect=()=>{},fallback=null}
  function zoomBy(f){zoom=clamp(zoom*f,.76,1.85)}
  const pointers=new Map();let pinch=null;
  const distance=()=>{const a=[...pointers.values()];return a.length===2?Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y):0};
- canvas.addEventListener('pointerdown',e=>{if(preview)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);if(pointers.size===2){pinch={distance:distance(),zoom};drag=null}else if(pointers.size===1)drag={x:e.clientX,a:angle}});
+ canvas.addEventListener('pointerdown',e=>{if(preview||avatarPreview)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);if(pointers.size===2){pinch={distance:distance(),zoom};drag=null}else if(pointers.size===1)drag={x:e.clientX,a:angle}});
  canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pinch&&pointers.size===2&&pinch.distance>5)zoom=clamp(pinch.zoom*distance()/pinch.distance,.76,1.85);else if(drag&&pointers.size===1)angle=clamp(drag.a+(e.clientX-drag.x)*.004,-.65,.65)});
  for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,e=>{pointers.delete(e.pointerId);pinch=null;drag=null;if(pointers.size===1){const p=[...pointers.values()][0];drag={x:p.x,a:angle}}});
- canvas.addEventListener('wheel',e=>{if(preview)return;e.preventDefault();zoomBy(Math.exp(-e.deltaY*.001))},{passive:false});
- function frame(ms){requestAnimationFrame(frame);if(!canvas.clientWidth||!canvas.clientHeight||document.hidden||ms-last<(gl?30:95))return;const dt=Math.min(.25,Math.max(0,(ms-last)/1000));last=ms;const w=canvas.clientWidth,h=canvas.clientHeight,dpr=gl?Math.min(devicePixelRatio||1,1.5):Math.min(devicePixelRatio||1,1,960/w,680/h),pw=Math.floor(w*dpr),ph=Math.floor(h*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}const time=ms/1000,s=state,players=preview?mock:(s?.players||[]),isNight=s&&['night','nightResult'].includes(s.phase);night+=(Number(!!isNight)-night)*(reduceMotion.matches?1:1-Math.exp(-dt*2.8));const bg=[.24*(1-night)+.045*night,.36*(1-night)+.085*night,.30*(1-night)+.15*night];if(gl){gl.viewport(0,0,pw,ph);gl.clearColor(...bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)}const aspect=w/h;focus+=(Number(s?.phase==='judgment')-focus)*(reduceMotion.matches?1:1-Math.exp(-dt*2.5));overview+=(Number(!!s&&movement.overview(time))-overview)*(reduceMotion.matches?1:1-Math.exp(-dt*3.8));const plazaH=Math.max(12.7,16.8/aspect),villageH=Math.max(17.6,23.5/aspect),defaultH=preview?villageH:plazaH+(villageH-plazaH)*overview,viewH=defaultH/(preview?1:zoom*(1+focus*.27*(1-overview))),viewW=viewH*aspect;const A=angle+(preview?Math.sin(time*.12)*.14:focus*.13),eye=[Math.sin(A)*20,22.5+overview*.7-focus*4.2,Math.cos(A)*20],mat=mul(ortho(viewW,viewH,.1,90),lookAt(eye,[0,.4+focus*.65+overview*.50,-.45+focus*.45]));if(gl){gl.useProgram(program);gl.uniformMatrix4fv(vp,false,mat);gl.uniform1f(nightU,night);draw(staticBuffer,village.length)}
+ canvas.addEventListener('wheel',e=>{if(preview||avatarPreview)return;e.preventDefault();zoomBy(Math.exp(-e.deltaY*.001))},{passive:false});
+ function frame(ms){requestAnimationFrame(frame);if(!canvas.clientWidth||!canvas.clientHeight||document.hidden||ms-last<(gl?30:95))return;const dt=Math.min(.25,Math.max(0,(ms-last)/1000));last=ms;const w=canvas.clientWidth,h=canvas.clientHeight,dpr=gl?Math.min(devicePixelRatio||1,1.5):Math.min(devicePixelRatio||1,1,960/w,680/h),pw=Math.floor(w*dpr),ph=Math.floor(h*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}const time=ms/1000,s=state,players=preview?mock:(s?.players||[]),isNight=s&&['night','nightResult'].includes(s.phase);night+=(Number(!!isNight)-night)*(reduceMotion.matches?1:1-Math.exp(-dt*2.8));const bg=[.24*(1-night)+.045*night,.36*(1-night)+.085*night,.30*(1-night)+.15*night];if(gl){gl.viewport(0,0,pw,ph);gl.clearColor(...bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)}const aspect=w/h;if(avatarPreview){
+ const viewH=Math.max(2.78,1.8/aspect),mat=mul(ortho(viewH*aspect,viewH,.1,40),lookAt([3.1,2.55,6.2],[0,1.06,0])),m=new Mesh();
+ avatar(m,{alive:true,appearance:previewLook},0,0,0,0,reduceMotion.matches?0:time,false,false,false);
+ const data=new Float32Array(m.data);
+ if(gl){gl.clearColor(.075,.13,.115,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.uniformMatrix4fv(vp,false,mat);gl.uniform1f(nightU,0);gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);draw(dynamicBuffer,data.length)}
+ else drawCanvas(mat,w,h,dpr,[.075,.13,.115],data);
+ return;
+ }focus+=(Number(s?.phase==='judgment')-focus)*(reduceMotion.matches?1:1-Math.exp(-dt*2.5));overview+=(Number(!!s&&movement.overview(time))-overview)*(reduceMotion.matches?1:1-Math.exp(-dt*3.8));const plazaH=Math.max(12.7,16.8/aspect),villageH=Math.max(17.6,23.5/aspect),defaultH=preview?villageH:plazaH+(villageH-plazaH)*overview,viewH=defaultH/(preview?1:zoom*(1+focus*.27*(1-overview))),viewW=viewH*aspect;const A=angle+(preview?Math.sin(time*.12)*.14:focus*.13),eye=[Math.sin(A)*20,22.5+overview*.7-focus*4.2,Math.cos(A)*20],mat=mul(ortho(viewW,viewH,.1,90),lookAt(eye,[0,.4+focus*.65+overview*.50,-.45+focus*.45]));if(gl){gl.useProgram(program);gl.uniformMatrix4fv(vp,false,mat);gl.uniform1f(nightU,night);draw(staticBuffer,village.length)}
  const m=new Mesh(),count=players.length,doors=new Map(),anchors=[];
  for(let i=0;i<count;i++){
   const p=players[i],slot=villageLayout.slotFor(i,count),home=villageLayout.homes[slot];
@@ -258,7 +278,7 @@ function createScene(canvas,labels,{preview=false,onSelect=()=>{},fallback=null}
  }
  for(const home of villageLayout.homes)houseDoor(m,home,doors.get(home.slot)||0);
  if(s?.phase==='judgment'&&s.judgment){const j=s.judgment,tossing=['initial','reroll'].includes(j.stage),serverNow=s.serverTime+Date.now()-stateSync,progress=tossing?clamp((serverNow-j.stageStartedAt)/Math.max(1,s.deadline-j.stageStartedAt),0,1):null,death=j.stage==='mayor'?j.initialDeath:j.death;coin(m,progress,death,A);if(j.stage==='mayor'||j.stage==='reroll'){const t=clamp((serverNow-j.stageStartedAt)/Math.max(1,s.deadline-j.stageStartedAt),0,1);if(!reduceMotion.matches)abilityEffect(m,effects.roles.mayor,0,.53,0,t,A)}m.ring(0,.451,0,1.42,.12,tossing?'#dfc77c':death?'#eaa48b':'#b6e0a1',36,.5)}const data=new Float32Array(m.data);if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);if(data.length)draw(dynamicBuffer,data.length)}else drawCanvas(mat,w,h,dpr,bg,data)}
- requestAnimationFrame(frame);return {update(s){update(s);labelStyle()},select(id){selection=id;labelStyle()},reset,zoomBy,playAbility(cue){if(!preview&&state?.code===cue.code&&state.day===cue.day&&villageLayout.isHomePhase(state.phase))privateCue={...cue,time:performance.now()/1000}},clearAbility(){privateCue=null}};
+ requestAnimationFrame(frame);return {update(s){update(s);labelStyle()},select(id){selection=id;labelStyle()},reset,zoomBy,setAppearance(value){previewLook=appearance.normalize(value)},playAbility(cue){if(!preview&&state?.code===cue.code&&state.day===cue.day&&villageLayout.isHomePhase(state.phase))privateCue={...cue,time:performance.now()/1000}},clearAbility(){privateCue=null}};
 }
 window.MafiaScene={create:createScene};
 })();
