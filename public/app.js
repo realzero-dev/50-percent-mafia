@@ -71,7 +71,7 @@ function showVoteResult(){
 function showJudgment(){
  const j=s?.phase==='judgment'?s.judgment:null,overlay=$('judgmentOverlay');
  if(!j){overlay.hidden=true;judgmentKey='';clearTimeout(mayorAnnouncementTimer);$('mayorAnnouncement').hidden=true;return}
- overlay.hidden=false;const key=j.id+':'+j.stage;if(judgmentKey===key)return;judgmentKey=key;showMayorAnnouncement(j);
+ overlay.hidden=false;overlay.dataset.stage=j.stage;const key=j.id+':'+j.stage;if(judgmentKey===key)return;judgmentKey=key;showMayorAnnouncement(j);
  const p=s.players.find(t=>t.id===j.target),spinning=j.stage==='initial'||j.stage==='reroll',death=j.stage==='mayor'?j.initialDeath:j.death;
  const area=$('judgmentCoinArea');area.className='public-coin-area';void area.offsetWidth;
  area.classList.add(spinning?'tossing':death?'land-back':'land-front');if(spinning)window.MafiaSound?.play(j.stage==='reroll'?'reroll':'toss');else if(j.stage==='mayor')window.MafiaSound?.play('mayor');else if(j.stage==='final')window.MafiaSound?.play(death?'verdictDead':'verdictAlive');

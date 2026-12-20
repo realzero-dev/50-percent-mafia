@@ -25,9 +25,9 @@ body{background:radial-gradient(ellipse at 30% 0%,#263a2e,#14201e 65%)}.header-a
 @keyframes coin-launch{0%{transform:translateY(22px) scale(.86)}38%{transform:translateY(-45px) scale(1.13)}78%{transform:translateY(7px) scale(1)}90%{transform:translateY(-7px) scale(1)}100%{transform:translateY(0) scale(1)}}
 @keyframes coin-front{from{transform:rotateY(0deg) rotateZ(-12deg)}to{transform:rotateY(1440deg) rotateZ(0deg)}}@keyframes coin-back{from{transform:rotateY(0deg) rotateZ(-12deg)}to{transform:rotateY(1620deg) rotateZ(0deg)}}@keyframes coin-spin{from{transform:rotateY(0deg)}to{transform:rotateY(360deg)}}
 .roll-chance{font-size:15px;color:#ecd3a6;margin:6px auto 0;font-weight:700}#rollOutcome{font-size:29px;min-height:32px}.roll-card:not(.roll-win):not(.roll-loss){--roll-accent:#e6d4ad}
-.judgment-overlay{position:absolute;z-index:120;top:14px;right:14px;width:180px;max-width:43%;padding:12px 10px;background:#192b27ee;border:1px solid #b59a69;border-radius:12px;text-align:center;box-shadow:0 10px 26px #0005;pointer-events:none;overflow:visible}
+
 .judgment-heading{font-size:12px;color:#eacb91;font-weight:800}.public-coin-area{--coin-size:84px;margin:27px auto 8px}.public-coin-area .face-small{font-size:9px}.public-coin-area .coin-symbol{font-size:27px}.public-coin-area .face-label{font-size:14px}#judgmentOutcome{display:block;font-size:18px;color:#f5e9cc;line-height:1.25}#judgmentOutcome.good{color:#a3e6b2}#judgmentOutcome.danger{color:#f4ae99}#judgmentDetail{font-size:11px;color:#c5cdbb;margin-top:5px;overflow-wrap:anywhere}
-@media(max-height:520px) and (orientation:landscape){.private-coin-area{--coin-size:66px;margin:20px auto 4px}.private-coin-area .coin-symbol{font-size:23px}.private-coin-area .face-label{font-size:12px}.private-coin-area .face-small{font-size:8px}.coin-face{border-width:3px}.roll-chance{font-size:11px}#rollOutcome{font-size:22px;min-height:23px}.judgment-overlay{width:120px;padding:6px;top:6px;right:6px}.judgment-heading{font-size:10px}.public-coin-area{--coin-size:53px;margin:23px auto 5px}.public-coin-area .face-small{font-size:7px}.public-coin-area .coin-symbol{font-size:19px}.public-coin-area .face-label{font-size:10px}#judgmentOutcome{font-size:12px}#judgmentDetail{font-size:9px}@keyframes coin-launch{0%{transform:translateY(12px) scale(.86)}38%{transform:translateY(-24px) scale(1.1)}78%{transform:translateY(4px)}90%{transform:translateY(-4px)}100%{transform:translateY(0)}}}
+@media(max-height:520px) and (orientation:landscape){.private-coin-area{--coin-size:66px;margin:20px auto 4px}.private-coin-area .coin-symbol{font-size:23px}.private-coin-area .face-label{font-size:12px}.private-coin-area .face-small{font-size:8px}.coin-face{border-width:3px}.roll-chance{font-size:11px}#rollOutcome{font-size:22px;min-height:23px}.judgment-heading{font-size:10px}.public-coin-area{--coin-size:53px;margin:23px auto 5px}.public-coin-area .face-small{font-size:7px}.public-coin-area .coin-symbol{font-size:19px}.public-coin-area .face-label{font-size:10px}#judgmentOutcome{font-size:12px}#judgmentDetail{font-size:9px}@keyframes coin-launch{0%{transform:translateY(12px) scale(.86)}38%{transform:translateY(-24px) scale(1.1)}78%{transform:translateY(4px)}90%{transform:translateY(-4px)}100%{transform:translateY(0)}}}
 @media(prefers-reduced-motion:reduce){.toss-flight,.toss-disc{animation-duration:.01ms!important;animation-iteration-count:1!important}}
 /* Prevent the private result log behind the modal from spoiling the landing. */
 #rollDialog::backdrop{background:radial-gradient(ellipse at center,#26392f 0%,#111b18 56%,#0b1210 100%)}
@@ -74,14 +74,14 @@ body{background:radial-gradient(ellipse at 30% 0%,#263a2e,#14201e 65%)}.header-a
  #game .sidebar .panel h2{font-size:14px}
  #game .sidebar .hint{font-size:12px}
  #game .sidebar .chat{height:clamp(60px,27dvh,170px)}
- #game .judgment-overlay{top:8px;right:9px}
- #game[data-mobile-tab="action"] .judgment-overlay{right:calc(min(290px,43%) + 12px)}
+
+
  #game #worldFallback{padding:15px}
 }
 @media(orientation:landscape) and (max-height:620px) and (max-width:670px){
  #game .room-header h1{font-size:11px}#game .room-meta{font-size:9px}#game .room-meta .compact{font-size:9px;min-height:23px;padding:2px 4px}
  #game .mobile-dock button{min-width:46px;font-size:11px;padding:4px 7px}
- #game .sidebar{width:44%}#game[data-mobile-tab="action"] .judgment-overlay{right:46%}
+ #game .sidebar{width:44%}
  #game .world-hint{max-width:160px;font-size:9px}
 }
 
@@ -282,9 +282,9 @@ body:has(#game:not([hidden])) main{max-width:none;width:100%;height:100dvh;margi
 .phase-announcement strong{font-size:clamp(19px,3.4vw,34px);letter-spacing:-.8px}
 .phase-announcement:not([hidden]){animation:phase-enter 1.4s both}
 @keyframes phase-enter{0%{opacity:0;transform:translate(-50%,-38%) scale(.95)}15%,80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-55%) scale(1)}}
-#game .judgment-overlay{z-index:5;top:13px;right:14px;max-width:min(265px,37%);background:linear-gradient(150deg,#2e3b2aeF,#17251feF);border:1px solid #bea16a;box-shadow:0 8px 22px #0005}
-#game[data-mobile-tab="action"] .judgment-overlay{right:calc(min(350px,37%) + 22px)}
-#game[data-mobile-tab="records"] .judgment-overlay,#game[data-mobile-tab="chat"] .judgment-overlay{right:calc(min(350px,37%) + 22px)}
+
+
+
 #game #worldFallback{z-index:3;padding:20px}
 dialog{background:linear-gradient(150deg,#2b3a30,#17231f 70%);border-color:#b396656e;box-shadow:0 18px 90px #0009}
 dialog::backdrop{background:#0a1413c9;backdrop-filter:blur(2px)}
@@ -321,7 +321,7 @@ dialog::backdrop{background:#0a1413c9;backdrop-filter:blur(2px)}
  #game .role-ribbon{min-height:47px;padding:4px 6px;gap:5px}.ribbon-emblem{height:30px;width:30px;flex-basis:30px;font-size:19px}.role-ribbon strong{font-size:12px}.role-ribbon small,#ribbonInfo,#lobbyHint{font-size:9px}
  #game .mobile-dock{position:static;gap:3px;padding:0;max-width:none;transform:none}#game .mobile-dock button{min-width:43px;min-height:47px;padding:3px 5px;gap:2px;font-size:10px}#game .mobile-dock button span{font-size:16px}
  #quickHint{font-size:9px}#quickAction{min-width:min(100%,115px);min-height:34px;font-size:11px;padding:5px 8px}
- #game .judgment-overlay{top:5px;right:5px;max-width:35%;font-size:11px}#game[data-mobile-tab="action"] .judgment-overlay,#game[data-mobile-tab="chat"] .judgment-overlay,#game[data-mobile-tab="records"] .judgment-overlay{right:calc(min(310px,44%) + 9px)}
+
  .role-card{padding:10px}.role-emblem{width:52px;height:52px;font-size:29px;margin:6px auto}.role-card h2{font-size:23px}.role-card p{font-size:12px}.role-chance{font-size:15px}
  #toast{bottom:63px}
 }
@@ -560,8 +560,8 @@ body:has(#game[data-chat-keyboard="true"]:not([hidden])) main{height:var(--chat-
   /* 65% on phones, with a larger optional reading surface and the timer/dock still visible. */
   #game[data-mobile-tab="chat"] .sidebar{width:min(740px,65%);top:3px;right:5px;bottom:61px;padding:5px;gap:4px;background:#162720;overflow:hidden}
   #game[data-mobile-tab="chat"][data-chat-expanded="true"] .sidebar{left:5px;right:5px;width:auto}
-  #game[data-mobile-tab="chat"] .judgment-overlay{right:calc(min(740px,65%) + 8px)}
-  #game[data-mobile-tab="chat"][data-chat-expanded="true"] .judgment-overlay{right:5px}
+
+
   #game[data-mobile-tab="chat"] .drawer-heading{min-height:36px;flex:0 0 auto;gap:4px;background:transparent}
   #game[data-mobile-tab="chat"] .drawer-heading .chat-tab{min-height:35px;font-size:13px;padding:4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #game[data-mobile-tab="chat"] #chatExpand{display:block;min-height:35px;font-size:12px;padding:4px 8px;flex:0 0 auto;color:#e7dfc9}
@@ -977,4 +977,42 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
  .guide-step p,.guide-win>div,.guide-action-path,.guide-tags{font-size:11px}
  .guide-coin-pair{gap:3px}.guide-coin-pair>span{font-size:10px}.guide-coin{width:19px;height:19px;font-size:11px}
  .guide-win>div{align-content:start}
+}
+
+
+/* v0.5.34 — shared judgment coin centered on the screen, independent of the plaza and menus. */
+#game #judgmentOverlay{
+ position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:20;
+ width:min(300px,calc(100vw - 24px));max-width:none;min-width:0;
+ display:grid;grid-template-rows:minmax(50px,1fr) auto minmax(50px,1fr);
+ align-items:center;justify-items:center;gap:5px;
+ padding:12px 16px;text-align:center;pointer-events:none;
+ border:1px solid #cfb170;border-radius:16px;
+ background:linear-gradient(150deg,#354334f7,#172720fa);
+ box-shadow:0 14px 52px #000a,0 0 32px #e4bf6b20;overflow:visible
+}
+#game #judgmentOverlay[hidden]{display:none}
+#game #judgmentOverlay[data-stage="decision"]{z-index:11}
+#game #judgmentOverlay .judgment-heading-group,#game #judgmentOverlay .judgment-result-group{width:100%;min-width:0}
+#game #judgmentOverlay .judgment-heading{font-size:16px;color:#f5d799;font-weight:850;line-height:1.25}
+#game #judgmentDetail{font-size:13px;line-height:1.3;margin-top:4px;color:#e3decb;overflow-wrap:anywhere}
+#game #judgmentOverlay .public-coin-area{--coin-size:122px;margin:0 auto}
+#game #judgmentOverlay .face-small{font-size:12px}
+#game #judgmentOverlay .coin-symbol{font-size:38px}
+#game #judgmentOverlay .face-label{font-size:17px}
+#game #judgmentOutcome{font-size:23px;line-height:1.2}
+@media(orientation:landscape) and (max-height:620px){
+ #game #judgmentOverlay{width:min(248px,36vw);min-width:160px;gap:3px;padding:7px 10px;border-radius:12px;grid-template-rows:minmax(36px,1fr) auto minmax(36px,1fr)}
+ #game #judgmentOverlay .public-coin-area{--coin-size:clamp(70px,25vh,110px)}
+ #game #judgmentOverlay .judgment-heading{font-size:13px}
+ #game #judgmentDetail{font-size:11px;margin-top:3px}
+ #game #judgmentOverlay .face-small{font-size:9px}
+ #game #judgmentOverlay .coin-symbol{font-size:27px}
+ #game #judgmentOverlay .face-label{font-size:13px}
+ #game #judgmentOutcome{font-size:17px}
+}
+@media(orientation:landscape) and (max-height:350px){
+ #game #judgmentOverlay{padding:5px 8px;gap:2px;grid-template-rows:minmax(29px,1fr) auto minmax(29px,1fr)}
+ #game #judgmentOverlay .judgment-heading{font-size:12px}
+ #game #judgmentDetail{font-size:10px}
 }
