@@ -13,7 +13,7 @@ const ROLES={
  mayor:{name:'마을 이장',team:'시민',desc:'심판당 한 번 50% 확률로 생사 판정을 다시 돌립니다.'},
  cleric:{name:'성직자',team:'시민',desc:'게임당 한 번 50% 확률로 지정한 사망자를 부활시킵니다.'},
  gate:{name:'문지기',team:'시민',desc:'50% 발동 시 지정한 다른 플레이어에게 향하는 밤 종료 효과(협박 포함)를 대신 받습니다. 보호받지 못한 치명적 공격을 대신 받으면 사망합니다.'},
- vigilante:{name:'자경단',team:'시민',desc:'마피아의 치명적인 공격을 받으면 게임당 한 번 50% 확률로 비공개 결투를 시도합니다. 신호에 먼저 반응하면 마피아를 죽이고 해당 공격에서 살아남습니다. 결투 중 상대 마피아의 닉네임을 확인합니다. 치료·문지기로 공격이 막히면 발동하지 않습니다.'},
+ vigilante:{name:'자경단',team:'시민',desc:'밤에 마피아·좀비·미치광이 의사에게 살해될 상황이면 게임당 한 번 기본 50% 확률로 비공개 결투를 시도합니다. 승리하면 공격자를 죽이고 해당 공격을 막습니다. 투표 심판이나 보호로 막힌 공격에는 발동하지 않습니다.'},
  thug:{name:'건달',team:'시민',desc:'밤에 50% 확률로 다른 생존자 한 명을 협박합니다. 밤 종료 시 문지기의 보호를 반영하고, 실제 협박당한 생존자는 다음 날 아침 알림을 받으며 그날 투표할 수 없습니다. 건달이 그날 밤 사망해도 유지됩니다.'}
 };
 const ORDER=['mafia','police','doctor','hacker','mayor','mad','medium','gate','reporter','cleric','zombie','thug','vigilante'];
@@ -146,15 +146,19 @@ function resolveNight(r,now=Date.now()){
  const madKills=new Set();for(const a of effective.filter(a=>a.p.role==='mad')){if(hit.has(a.t.id))saves.add(a.t.id);else madKills.add(a.t.id);}
  // Compute simultaneous lethal hits, after effective redirection and healing.
  const falling=new Set(),converted=new Set();for(const p of alive(r)){if(madKills.has(p.id)||(hit.has(p.id)&&!saves.has(p.id)))falling.add(p.id)}
- const context={before,replayRows,guard,effective,attacks,hit,saves,madKills,falling,converted};
- const challenge=attacks.find(a=>a.p.role==='mafia'&&a.t.role==='vigilante'&&!a.t.used&&falling.has(a.t.id)&&!saves.has(a.t.id));
+ // A duel can counter any actual lethal night effect, but never a vote.
+ const lethalEffects=[...attacks.filter(a=>!saves.has(a.t.id)),...effective.filter(a=>a.p.role==='mad'&&madKills.has(a.t.id))];
+ const context={before,replayRows,guard,effective,attacks,hit,saves,madKills,falling,converted,lethalEffects};
+ const challenges=lethalEffects.filter(a=>a.t.role==='vigilante'&&!a.t.used&&falling.has(a.t.id));
+ // The original one-duel rule and Mafia priority remain when two attacks coincide.
+ const challenge=challenges.find(a=>a.p.role==='mafia')||challenges[0];
  if(challenge){
-  const v=challenge.t,m=challenge.p,prob=chance(r,v),success=r.roll(prob);v.used=true;
-  const row={actor:replayPlayer(v),chance:prob,rollSuccess:success,status:success?'applied':'failed',target:replayPlayer(m),actualTarget:null,outcome:success?'결투 진행':'결투 발동 실패'};
+  const v=challenge.t,attacker=challenge.p,prob=chance(r,v),success=r.roll(prob);v.used=true;
+  const row={actor:replayPlayer(v),chance:prob,rollSuccess:success,status:success?'applied':'failed',target:replayPlayer(attacker),actualTarget:null,outcome:success?'결투 진행':'결투 발동 실패'};
   replayRows.set(v.id,row);
   if(success){
    const signalAt=now+randomInt(4400,6501);
-   r.duel={id:id(),day:r.day,mafiaId:m.id,vigilanteId:v.id,chance:prob,readyAt:now+2000,signalAt,expiresAt:signalAt+3200,cueToken:token(),winnerId:null,reason:null};
+   r.duel={id:id(),day:r.day,attackerId:attacker.id,vigilanteId:v.id,chance:prob,readyAt:now+2000,signalAt,expiresAt:signalAt+3200,cueToken:token(),winnerId:null,reason:null};
   }
  }
  // Use a fixed private-resolution window whenever the PUBLIC candidate pool includes
@@ -171,21 +175,22 @@ function resolveNight(r,now=Date.now()){
  }
 }
 function finishNightResolution(r,context){
- const {before,replayRows,guard,effective,attacks,hit,saves,madKills,falling,converted}=context;
+ const {before,replayRows,guard,effective,attacks,hit,saves,madKills,falling,converted,lethalEffects}=context;
  const duel=r.duel;
  if(duel){
-  if(!duel.winnerId){duel.winnerId=duel.mafiaId;duel.reason='timeout';}
+  if(!duel.winnerId){duel.winnerId=duel.attackerId;duel.reason='timeout';}
   const won=duel.winnerId===duel.vigilanteId,row=replayRows.get(duel.vigilanteId);
+  const v=get(r,duel.vigilanteId),attacker=get(r,duel.attackerId);
+  const countered=a=>won&&a.p.id===attacker.id&&a.t.id===v.id;
   if(won){
-   // The vigilante defeats the Mafia's attack. A separate simultaneous Zombie
-   // attack remains lethal; other independently committed night effects are unchanged.
-   if(!attacks.some(a=>a.p.role==='zombie'&&a.t.id===duel.vigilanteId))falling.delete(duel.vigilanteId);
-   falling.add(duel.mafiaId);
+   // Defeat this attacker only; other committed lethal effects still apply.
+   if(!lethalEffects.some(a=>a.t.id===v.id&&!countered(a)))falling.delete(v.id);
+   falling.add(attacker.id);
   }
-  if(row)row.outcome=won?'결투 승리 · 마피아 사망': '결투 패배';
-  const v=get(r,duel.vigilanteId),m=get(r,duel.mafiaId);
-  note(v,won?'결투 승리: '+m.name+'님(마피아)의 공격을 막았습니다.':'결투 패배: '+m.name+'님(마피아)');
-  note(m,won?'결투 패배: '+v.name+'님(자경단)':'결투 승리: '+v.name+'님(자경단)');
+  const attackerRole=ROLES[attacker.role].name;
+  if(row)row.outcome=won?'결투 승리 · '+attackerRole+' 사망':'결투 패배';
+  note(v,won?'결투 승리: '+attacker.name+'님('+attackerRole+')의 공격을 막았습니다.':'결투 패배: '+attacker.name+'님('+attackerRole+')');
+  note(attacker,won?'결투 패배: '+v.name+'님(자경단)':'결투 승리: '+v.name+'님(자경단)');
  }
  // Resolve final deaths simultaneously; a zombie turns only after an unprevented Mafia attack.
  for(const p of alive(r))if(falling.has(p.id)){
@@ -199,10 +204,10 @@ function finishNightResolution(r,context){
  for(const actorId of cancelled){const row=replayRows.get(actorId);row.status='cancelled';row.outcome='기자가 밤에 사망하여 취재 취소';}
  for(const a of attacks){
   const row=replayRows.get(a.p.id);
-  row.outcome=duel&&duel.winnerId===duel.vigilanteId&&a.p.id===duel.mafiaId&&a.t.id===duel.vigilanteId?'결투 패배 · 공격 무효':converted.has(a.t.id)?'좀비 부활 · 마피아 팀 전향':saves.has(a.t.id)?'치료로 공격 차단':!a.t.alive?'대상 사망':'대상 생존';
+  row.outcome=duel&&duel.winnerId===duel.vigilanteId&&a.p.id===duel.attackerId&&a.t.id===duel.vigilanteId?'결투 패배 · 공격 무효':converted.has(a.t.id)?'좀비 부활 · 마피아 팀 전향':saves.has(a.t.id)?'치료로 공격 차단':!a.t.alive?'대상 사망':'대상 생존';
  }
  for(const a of effective.filter(a=>a.p.role==='doctor'))replayRows.get(a.p.id).outcome=hit.has(a.t.id)&&a.t.alive?'공격받은 대상 치료 성공':'막은 공격 없음';
- for(const a of effective.filter(a=>a.p.role==='mad'))replayRows.get(a.p.id).outcome=hit.has(a.t.id)?'공격받은 대상 치료':'공격받지 않은 대상 살해';
+ for(const a of effective.filter(a=>a.p.role==='mad'))replayRows.get(a.p.id).outcome=duel&&duel.winnerId===duel.vigilanteId&&a.p.id===duel.attackerId&&a.t.id===duel.vigilanteId?'결투 패배 · 공격 무효':hit.has(a.t.id)?'공격받은 대상 치료':'공격받지 않은 대상 살해';
  // Ordinary attacks, treatments and redirections reveal no private outcome until the post-game replay.
  const hacks=[];
  if(guard){
@@ -236,13 +241,13 @@ function finishNightResolution(r,context){
 }
 
 function updateDuel(r,now=Date.now()){
- const d=r.duel;if(d&&!d.winnerId&&now>=d.expiresAt){d.winnerId=d.mafiaId;d.reason='timeout';}
+ const d=r.duel;if(d&&!d.winnerId&&now>=d.expiresAt){d.winnerId=d.attackerId;d.reason='timeout';}
 }
 function duelView(r,p,now=Date.now()){
  const d=r.phase==='nightResult'?r.duel:null;
- if(!d||![d.mafiaId,d.vigilanteId].includes(p.id))return null;
+ if(!d||![d.attackerId,d.vigilanteId].includes(p.id))return null;
  updateDuel(r,now);
- const opponent=get(r,p.id===d.mafiaId?d.vigilanteId:d.mafiaId);
+ const opponent=get(r,p.id===d.attackerId?d.vigilanteId:d.attackerId);
  const stage=d.winnerId?'result':now<d.readyAt?'intro':now<d.signalAt?'wait':'signal';
  return {id:d.id,day:d.day,chance:d.chance,stage,opponentName:opponent.name,opponentRole:opponent.role,serverTime:now,
   ...(stage==='intro'?{readyAt:d.readyAt}:{}),
@@ -251,11 +256,11 @@ function duelView(r,p,now=Date.now()){
 }
 function duelFire(r,p,duelId,cueToken,now=Date.now()){
  const d=r.duel;
- requireThat(r.phase==='nightResult'&&d&&d.id===duelId&&[d.mafiaId,d.vigilanteId].includes(p.id),'현재 결투에 참여할 수 없습니다.');
+ requireThat(r.phase==='nightResult'&&d&&d.id===duelId&&[d.attackerId,d.vigilanteId].includes(p.id),'현재 결투에 참여할 수 없습니다.');
  updateDuel(r,now);
  if(d.winnerId)return;
  requireThat(now>=d.readyAt,'아직 결투 준비 중입니다.');
- if(now<d.signalAt||cueToken!==d.cueToken){d.winnerId=p.id===d.mafiaId?d.vigilanteId:d.mafiaId;d.reason='early';}
+ if(now<d.signalAt||cueToken!==d.cueToken){d.winnerId=p.id===d.attackerId?d.vigilanteId:d.attackerId;d.reason='early';}
  else{d.winnerId=p.id;d.reason='reaction';}
 }
 function finishPendingNight(r,now){

@@ -1080,3 +1080,13 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
  #duelMessage{font-size:12px;min-height:17px}#duelFire{min-height:59px;font-size:24px}#duelOkay{min-height:31px}
 }
 @media(orientation:landscape) and (max-height:340px){#duelDialog[open]{padding:6px 10px}.duel-card{gap:4px}.duel-role-icon{width:33px;height:33px}#duelFire{min-height:51px}}
+
+/* Original captioned tutorial, fitted to the help modal in landscape. */
+.guide-video:not([hidden]){display:grid;justify-items:center;gap:6px}
+.guide-video video{display:block;width:min(100%,760px);max-height:min(60vh,490px);aspect-ratio:16/9;object-fit:contain;background:#111b19;border:1px solid #677b64;border-radius:10px}
+.guide-video .hint{margin:2px 0;text-align:center;color:#c0cbbd;font-size:12px}
+@media(orientation:landscape) and (max-height:620px){
+ #help .guide-video video{max-height:max(130px,calc(100dvh - 126px));width:auto;max-width:100%;border-radius:7px}
+ #help .guide-video .hint{font-size:10px;margin:0}
+}
+@media(max-width:480px){#help .guide-tabs{gap:4px}#help .guide-tabs button{padding-inline:4px;font-size:11px}}

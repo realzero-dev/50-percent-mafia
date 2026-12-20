@@ -15,7 +15,7 @@ function choose(r,p,target){
 function attack(f,now=2000){choose(f.r,f.m,f.v);g.resolveNight(f.r,now);return f;}
 function finish(r){const deadline=r.deadline;if(r.pendingNight)g.tick(r,r.pendingNight.resolveAt);g.tick(r,deadline);}
 
-test('vigilante is a civilian passive role, automatically enters a private duel only after a successful lethal Mafia hit',()=>{
+test('vigilante is a civilian passive role, automatically enters a private duel after a successful lethal Mafia hit',()=>{
  const {r,m,v,o,checked}=attack(create());
  assert.equal(g.ROLES.vigilante.team,'시민');assert.equal(g.canAct(v),false);
  assert.deepEqual(checked,[50,50]);assert(v.used);assert.equal(r.phase,'nightResult');
@@ -64,19 +64,46 @@ test('physician and mad physician healing or a gatekeeper interception prevent t
   if(role==='gate')assert(!o.alive);
  }
 });
-test('zombie-only attack does not trigger a duel; hacked passive roll uses 30% and used passive never retries',()=>{
- const z=create(['mafia','vigilante','zombie','police','mayor']);z.o.turned=true;choose(z.r,z.o,z.v);g.resolveNight(z.r,2000);
- assert.equal(z.r.duel,null);assert.equal(z.v.used,false);finish(z.r);assert(!z.v.alive);
+test('zombie and mad physician lethal effects activate the same private duel, with correct identity, outcomes and replay',()=>{
+ for(const role of ['zombie','mad'])for(const outcome of ['win','lose','timeout','failed']){
+  const f=create(['mafia','vigilante',role,'police','mayor'],outcome==='failed'?[true,false]:[]),{r,m,v,o,checked}=f;
+  if(role==='zombie')o.turned=true;
+  choose(r,o,v);g.resolveNight(r,2000);assert(v.used);assert.deepEqual(checked,[50,50]);
+  if(outcome==='failed'){assert.equal(r.duel,null);}
+  else{
+   const d=r.duel;assert(d);assert.equal(d.attackerId,o.id);
+   assert.equal(g.duelView(r,v,d.readyAt).opponentRole,role);
+   assert.equal(g.duelView(r,v,d.readyAt).opponentName,o.name);
+   assert.equal(g.duelView(r,o,d.readyAt).opponentRole,'vigilante');
+   assert.equal(g.duelView(r,m,d.signalAt),null);
+   assert.throws(()=>g.duelFire(r,m,d.id,d.cueToken,d.signalAt),/참여/);
+   if(outcome==='win')g.duelFire(r,v,d.id,d.cueToken,d.signalAt);
+   if(outcome==='lose')g.duelFire(r,o,d.id,d.cueToken,d.signalAt);
+   if(outcome==='timeout')assert.equal(g.duelView(r,o,d.expiresAt).won,true);
+  }
+  finish(r);assert.equal(v.alive,outcome==='win');assert.equal(o.alive,outcome!=='win');assert(m.alive);
+  if(outcome==='win')assert(r.replay[0].night.actions.some(a=>a.actor.id===o.id&&a.outcome==='결투 패배 · 공격 무효'));
+ }
+});
+test('hacked passive roll uses 30%, used passive never retries, and a vote execution never rolls the passive',()=>{
  const hacked=create();hacked.v.hackedNight=1;attack(hacked);assert.deepEqual(hacked.checked,[50,30]);assert.equal(hacked.r.duel.chance,30);
  const used=create();used.v.used=true;attack(used);assert.equal(used.r.duel,null);assert.deepEqual(used.checked,[50]);finish(used.r);assert(!used.v.alive);
+ const f=create(),{r,m,v,o}=f;r.phase='day';g.beginVote(r,2000);
+ for(const p of r.players)g.vote(r,p,p.id===v.id?o.id:v.id,2100);
+ for(let i=0;i<5&&r.phase!=='night';i++)g.tick(r,r.deadline);
+ assert.equal(v.alive,false);assert.equal(v.used,false);assert.equal(r.duel,null);assert.deepEqual(f.checked,[50]);
 });
-test('mad physician lethal effect alone never activates the vigilante',()=>{
- const f=create(['mafia','vigilante','mad','police','mayor']);
- choose(f.r,f.o,f.v);g.resolveNight(f.r,2000);
- assert.equal(f.r.duel,null);assert.equal(f.v.used,false);assert.deepEqual(f.checked,[50]);
- finish(f.r);assert.equal(f.v.alive,false);assert.equal(f.m.alive,true);
+test('guardian intercepts a mad physician lethal effect and zombie attacks; no duel if the vigilante is protected',()=>{
+ for(const role of ['zombie','mad']){
+  const f=create(['mafia','vigilante',role,'gate','police','mayor']);if(role==='zombie')f.o.turned=true;
+  choose(f.r,f.o,f.v);choose(f.r,f.r.players[3],f.v);g.resolveNight(f.r,2000);
+  assert.equal(f.r.duel,null);assert.equal(f.v.used,false);finish(f.r);assert(f.v.alive);assert(!f.r.players[3].alive);
+ }
+ const f=create(['mafia','vigilante','zombie','doctor','police']);f.o.turned=true;
+ choose(f.r,f.o,f.v);choose(f.r,f.r.players[3],f.v);g.resolveNight(f.r,2000);
+ assert.equal(f.r.duel,null);assert.equal(f.v.used,false);finish(f.r);assert(f.v.alive);
 });
-test('early fire loses, timeout defaults to Mafia, and the server rejects a premature ready-stage request',()=>{
+test('early fire loses, timeout defaults to the attacker, and the server rejects a premature ready-stage request',()=>{
  for(const outcome of ['v-early','m-early','m-first','timeout','invalid-token']){
   const {r,m,v}=attack(create()),d=r.duel;
   assert.throws(()=>g.duelFire(r,m,d.id,null,d.readyAt-1),/준비/);

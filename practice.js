@@ -5,7 +5,7 @@ const choose=a=>a.length?a[randomInt(a.length)]:null;
 const knownTeam=(v,p)=>{
  if(p.id===v.me.id)return v.me.team;
  if(v.me.allies.some(a=>a.id===p.id))return '마피아';
- if(v.me.inbox.some(msg=>msg==='결투 승리: '+p.name+'님(마피아)의 공격을 막았습니다.'||msg==='결투 패배: '+p.name+'님(마피아)'))return '마피아';
+ for(const role of ['mafia','zombie','mad','vigilante']){const title=g.ROLES[role].name,opponent=p.name+'님('+title+')';if(v.me.inbox.some(msg=>msg==='결투 승리: '+opponent+'의 공격을 막았습니다.'||msg==='결투 승리: '+opponent||msg==='결투 패배: '+opponent))return g.ROLES[role].team.startsWith('마피아')?'마피아':'시민';}
  for(let i=v.me.inbox.length-1;i>=0;i--){
   const msg=v.me.inbox[i];
   if(msg===p.name+'님의 진영은 마피아입니다.')return '마피아';
