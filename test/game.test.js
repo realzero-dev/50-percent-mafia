@@ -510,23 +510,26 @@ test('replay shows secret zombie turn, hacker contact, cleric revival, and no pr
  assert(!Object.hasOwn(g.state(r,r.players[4]),'replay'));
 });
 
-test('thug intimidates privately at selection and removes only the next day ballot even when killed',()=>{
+test('thug resolves privately at dawn and removes only the next day ballot even when killed',()=>{
  const r=fixture(['mafia','thug','police','doctor','mayor','medium']);
  const [m,h,v,d,y,s]=r.players;
  assert.equal(g.ROLES.thug.team,'시민');
  assert.throws(()=>g.submitNight(r,h,v.id),/먼저 능력 판정/);
  g.rollNight(r,h);assert(!g.state(r,h).me.targets.includes(h.id));assert.throws(()=>g.submitNight(r,h,h.id),/선택할 수 없는/);
  g.submitNight(r,h,v.id);assert.equal(r.phase,'night');
- const notice=g.state(r,v).me.effectNotices.at(-1);
- assert.equal(notice.kind,'intimidated');assert.equal(notice.affectedDay,2);
- assert(!('actorId' in notice)&&!('actorName' in notice));
- assert.equal(g.state(r,v).me.voteBlocked,false);assert(g.state(r,v).me.canRoll);
- for(const q of [m,h,d,y,s]){const view=g.state(r,q);assert(!view.me.effectNotices.some(n=>n.kind==='intimidated'));assert(!view.me.voteBlocked);assert(view.players.every(p=>!('voteBlockedDay' in p)));assert(!view.log.some(x=>x.includes('협박')));}
+ assert.equal(v.voteBlockedDay,0);assert.equal(g.state(r,v).me.voteBlocked,false);assert(g.state(r,v).me.canRoll);
+ for(const q of [m,h,v,d,y,s]){const view=g.state(r,q);assert(!view.me.effectNotices.some(n=>n.kind==='intimidated'));assert(!view.me.voteBlocked);assert(view.players.every(p=>!('voteBlockedDay' in p)));assert(!view.log.some(x=>x.includes('협박')));}
  assert.throws(()=>g.submitNight(r,h,d.id),/이미/);
  g.rollNight(r,m);g.submitNight(r,m,h.id);g.submitNight(r,v,null);g.submitNight(r,d,null);
  assert.equal(r.phase,'nightResult');assert(!h.alive);
+ assert.equal(v.voteBlockedDay,0);assert.deepEqual(r.pendingMorning.intimidations,[{id:v.id,affectedDay:2}]);
+ for(const q of r.players){const state=g.state(r,q);assert(!state.me.effectNotices.some(n=>n.kind==='intimidated'));assert(!state.me.inbox.some(x=>x.includes('협박당했습니다')));assert(!Object.hasOwn(state,'pendingMorning'));}
  assert.equal(r.replay[0].night.actions.find(a=>a.actor.role==='thug').outcome,'2일 차 투표권 박탈');
  g.tick(r,r.deadline);assert.equal(r.phase,'day');assert(g.state(r,v).me.voteBlocked);assert(g.state(r,v).me.timeAdjustment.canExtend);
+ const notice=g.state(r,v).me.effectNotices.at(-1);
+ assert.equal(notice.kind,'intimidated');assert.equal(notice.affectedDay,2);
+ assert(!('actorId' in notice)&&!('actorName' in notice));
+ assert(!JSON.stringify(g.state(r,m)).includes(notice.id));
  g.chat(r,v,'토론 가능');g.beginVote(r,2000);
  assert.deepEqual(g.state(r,v).progress,{done:0,total:4});assert(!g.state(r,v).me.canVote);assert.deepEqual(g.state(r,v).me.targets,[]);
  assert.throws(()=>g.vote(r,v,m.id),/협박/);assert.throws(()=>g.vote(r,v,null),/협박/);
@@ -544,13 +547,41 @@ test('thug failure, skip, timeout and invalid target never apply intimidation; h
   g.resolveNight(r);g.tick(r,r.deadline);assert.equal(v.voteBlockedDay,0);assert.equal(v.effectNotices.length,0);assert(!g.state(r,v).me.voteBlocked);
  }
 });
-test('instant intimidation is not redirected by the gate; the next ballot removes a blocked voter from unsubmitted and tally',()=>{
+test('intimidation redirects to gatekeeper regardless of submission order and excludes only that voter',()=>{
  for(const gateFirst of [true,false]){
   const r=fixture(['mafia','thug','gate','doctor','police']);const [m,h,gk,v,p]=r.players;
   for(const actor of gateFirst?[gk,h]:[h,gk]){g.rollNight(r,actor);g.submitNight(r,actor,v.id);}
-  g.resolveNight(r);assert.equal(v.voteBlockedDay,2);assert.equal(gk.voteBlockedDay,0);assert.equal(v.effectNotices.length,1);assert.equal(gk.effectNotices.length,0);
-  g.tick(r,r.deadline);g.beginVote(r,1000);g.vote(r,m,null);g.vote(r,p,v.id);
-  r.votes.set(v.id,m.id);g.resolveVote(r,1001);assert.equal(r.voteReport.unsubmitted,2);assert.equal(r.voteReport.abstentions,1);assert.deepEqual(r.voteReport.counts.map(x=>x.id),[v.id]);
+  assert(r.players.every(q=>q.voteBlockedDay===0&&q.effectNotices.length===0));
+  g.resolveNight(r);assert(r.players.every(q=>q.voteBlockedDay===0&&q.effectNotices.length===0));
+  assert.deepEqual(r.pendingMorning.intimidations,[{id:gk.id,affectedDay:2}]);
+  const replay=r.replay[0].night.actions;
+  assert.equal(replay.find(a=>a.actor.role==='thug').target.id,v.id);
+  assert.equal(replay.find(a=>a.actor.role==='thug').actualTarget.id,gk.id);
+  assert.equal(replay.find(a=>a.actor.role==='gate').outcome,'대신 받은 효과: 협박');
+  g.tick(r,r.deadline);
+  assert.equal(v.voteBlockedDay,0);assert.equal(gk.voteBlockedDay,2);
+  assert.equal(v.effectNotices.length,0);assert.equal(gk.effectNotices.length,1);
+  assert(gk.inbox.some(n=>n.includes('밤사이 건달에게 협박당했습니다')));
+  for(const q of r.players.filter(q=>q!==gk)){const view=g.state(r,q);assert(!view.me.effectNotices.some(n=>n.kind==='intimidated'));assert(!view.me.voteBlocked);assert(!view.log.some(x=>x.includes('협박')));}
+  g.beginVote(r,1000);assert(g.state(r,v).me.canVote);assert(!g.state(r,gk).me.canVote);
+  g.vote(r,m,null);g.vote(r,p,v.id);r.votes.set(gk.id,m.id);
+  g.resolveVote(r,1001);assert.equal(r.voteReport.unsubmitted,2);assert.equal(r.voteReport.abstentions,1);assert.deepEqual(r.voteReport.counts.map(x=>x.id),[v.id]);
   r.phase='ended';g.reset(r);assert(r.players.every(q=>q.voteBlockedDay===0&&q.effectNotices.length===0));
  }
+});
+test('failed or differently targeted gatekeeper does not intercept intimidation',()=>{
+ for(const guardSuccess of [false,true]){
+  const r=fixture(['mafia','thug','gate','doctor','police'],[true,guardSuccess]);const [m,h,gk,v,p]=r.players;
+  act(r,1,3);act(r,2,4);g.resolveNight(r);g.tick(r,r.deadline);
+  assert(g.state(r,v).me.voteBlocked);assert(!g.state(r,gk).me.voteBlocked);
+  assert.equal(v.effectNotices.filter(n=>n.kind==='intimidated').length,1);assert(!gk.effectNotices.length);
+ }
+});
+test('a gatekeeper killed while redirecting intimidation does not pass it back to the original target',()=>{
+ const r=fixture(['mafia','thug','gate','doctor','police','mayor']);const [m,h,gk,v,p]=r.players;
+ act(r,1,3);act(r,2,3);act(r,0,3);g.resolveNight(r);
+ assert(!gk.alive&&v.alive);assert.deepEqual(r.pendingMorning.intimidations,[]);
+ const row=r.replay[0].night.actions.find(a=>a.actor.role==='thug');assert.equal(row.actualTarget.id,gk.id);assert.equal(row.outcome,'대상 사망 · 투표권 박탈 없음');
+ g.tick(r,r.deadline);assert(!r.players.some(q=>q.effectNotices.some(n=>n.kind==='intimidated')));g.beginVote(r,1000);
+ assert(g.state(r,v).me.canVote);assert(!g.state(r,gk).me.canVote);
 });

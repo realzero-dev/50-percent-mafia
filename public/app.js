@@ -323,21 +323,23 @@ function morningLifeRow(p,alive){
  row.append(emblem,el('span',p.name+(p.id===s.me.id?' (나)':'')+(alive?' · 부활':'')));return row;
 }
 
-// Intimidation is an immediate private alert. It may appear above a roll/other open dialog.
+// Intimidation is announced privately at dawn, after the public morning report.
 function showThreat(){
  const d=$('threatDialog');
- if(!s?.me.role||d.open)return;
- const n=(s.me.effectNotices||[]).find(n=>n.kind==='intimidated'&&!extraNoticeSeen.has(seenKey('threat',n.id)));
- if(!n)return;
- if(s.phase==='ended'||s.day>n.affectedDay||(s.day===n.affectedDay&&!['day','vote'].includes(s.phase))){markExtra(seenKey('threat',n.id));return;}
- activeThreatKey=seenKey('threat',n.id);
- $('threatDay').textContent=n.day+'일 차 밤';
- $('threatMessage').textContent=n.affectedDay+'일 차 투표에 참여할 수 없습니다. 토론과 밤 능력은 이용 가능합니다.';
- d.showModal();window.MafiaSound?.play('abilityThug');
+ if(!s?.me.role||anyNoticeDialogOpen())return;
+ for(const n of (s.me.effectNotices||[]).filter(n=>n.kind==='intimidated'&&!extraNoticeSeen.has(seenKey('threat',n.id)))){
+  const key=seenKey('threat',n.id);
+  if(s.phase==='ended'||s.day>n.affectedDay||(s.day===n.affectedDay&&(!s.me.alive||!['day','vote'].includes(s.phase)))){markExtra(key);continue;}
+  if(s.day!==n.affectedDay||!s.me.voteBlocked)continue;
+  activeThreatKey=key;
+  $('threatDay').textContent=n.affectedDay+'일 차 아침';
+  $('threatMessage').textContent='밤사이 건달에게 협박당했습니다. 오늘 투표에 참여할 수 없습니다.';
+  d.showModal();window.MafiaSound?.play('abilityThug');return;
+ }
 }
 $('threatOkay').onclick=()=>{const k=activeThreatKey;activeThreatKey=null;ackExtra('threatDialog',k)};
 $('threatDialog').addEventListener('cancel',e=>{e.preventDefault();$('threatOkay').onclick()});
-function showPendingNotices(){showThreat();if(Date.now()<Math.max(lifeUntil,abilityUntil))return;showMorning();showContact();showInvestigation();showEffect();showNewspaper();showGameResult();}
+function showPendingNotices(){if(Date.now()<Math.max(lifeUntil,abilityUntil))return;showMorning();showThreat();showContact();showInvestigation();showEffect();showNewspaper();showGameResult();}
 
 function syncPrompt(){if(!s)return;const prompt=presentation.actionPrompt(s,selection),hint=$('worldHint');hint.textContent=prompt.text;hint.dataset.tone=prompt.tone;}
 function selectTarget(id){if(!s?.me.targets.includes(id))return;selection=id;world?.select(id);renderActions();syncPrompt();syncQuick();window.MafiaSound?.play('click');}

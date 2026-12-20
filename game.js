@@ -11,8 +11,8 @@ const ROLES={
  medium:{name:'영매',team:'시민',desc:'50% 확률로 지정한 사망자의 직업을 자신만 확인합니다.'},
  mayor:{name:'마을 이장',team:'시민',desc:'심판당 한 번 50% 확률로 생사 판정을 다시 돌립니다.'},
  cleric:{name:'성직자',team:'시민',desc:'게임당 한 번 50% 확률로 지정한 사망자를 부활시킵니다.'},
- gate:{name:'문지기',team:'시민',desc:'50% 발동 시 지정한 다른 플레이어에게 향하는 밤 종료 효과를 대신 받습니다. 즉시 발동하는 협박은 제외됩니다. 보호받지 못한 치명적 공격을 대신 받으면 사망합니다.'},
- thug:{name:'건달',team:'시민',desc:'밤에 50% 확률로 다른 생존자 한 명을 협박합니다. 대상은 즉시 협박 사실을 알게 되며 다음 날 투표할 수 없습니다. 건달이 그날 밤 사망해도 유지됩니다.'}
+ gate:{name:'문지기',team:'시민',desc:'50% 발동 시 지정한 다른 플레이어에게 향하는 밤 종료 효과(협박 포함)를 대신 받습니다. 보호받지 못한 치명적 공격을 대신 받으면 사망합니다.'},
+ thug:{name:'건달',team:'시민',desc:'밤에 50% 확률로 다른 생존자 한 명을 협박합니다. 밤 종료 시 문지기의 보호를 반영하고, 실제 협박당한 생존자는 다음 날 아침 알림을 받으며 그날 투표할 수 없습니다. 건달이 그날 밤 사망해도 유지됩니다.'}
 };
 const ORDER=['mafia','police','doctor','hacker','mayor','mad','medium','gate','reporter','cleric','zombie','thug'];
 const TIME_ADJUST_PHASES=new Set(['day']),TIME_ADJUST_SECONDS=10,TIME_ADJUST_MIN_SECONDS=5;
@@ -85,9 +85,10 @@ function publishNewspaper(r){
 function publishMorning(r){
  const m=r.pendingMorning;if(!m)return;
  r.pendingMorning=null;
- // Expire the previous hack and publish the new victim-only notice at dawn.
- for(const p of r.players)if(p.hackedNight&&p.hackedNight<=m.nightDay)p.hackedNight=0;
+ // Expire previous one-day effects and publish new victim-only notices at dawn.
+ for(const p of r.players){if(p.hackedNight&&p.hackedNight<=m.nightDay)p.hackedNight=0;if(p.voteBlockedDay&&p.voteBlockedDay<=m.nightDay)p.voteBlockedDay=0;}
  for(const entry of m.hacks||[]){const p=get(r,entry.id);if(!p)continue;p.hackedNight=entry.affectedNight;recordEffect(r,p,'hacked',{chance:30,affectedNight:entry.affectedNight});note(p,`${entry.affectedNight}일 차 아침 · 해킹당했습니다. 오늘 밤 능력 성공률: 30%.`);}
+ for(const entry of m.intimidations||[]){const p=get(r,entry.id);if(!p?.alive)continue;p.voteBlockedDay=entry.affectedDay;recordEffect(r,p,'intimidated',{affectedDay:entry.affectedDay});note(p,`${entry.affectedDay}일 차 아침 · 밤사이 건달에게 협박당했습니다. 오늘 투표에 참여할 수 없습니다.`);}
  r.morningReport={id:m.id,nightDay:m.nightDay,day:m.nightDay+1,deaths:m.deaths,revivals:m.revivals};
  for(const t of m.deaths){log(r,`${t.name}님이 밤에 사망했습니다.`);const p=get(r,t.id);if(p){const abilityCancelled=m.cancelled?.includes(p.id);if(abilityCancelled)note(p,'밤 사이 사망하여 선택한 능력이 무효 처리되었습니다.');recordEffect(r,p,'death',{cause:'night',...(abilityCancelled?{abilityCancelled:true}:{})});}}
  if(!m.deaths.length)log(r,'이번 밤 사망자는 없습니다.');
@@ -113,8 +114,6 @@ function submitNight(r,p,target,now=Date.now()){
  requireThat(!r.actions.has(p.id),'이미 밤 행동을 제출했습니다.');
  if(target!==null){requireThat(currentRoll(r,p)?.success,'먼저 능력 판정에 성공해야 합니다.');requireThat(targets(r,p).some(t=>t.id===target),'선택할 수 없는 대상입니다.')}
  r.actions.set(p.id,target);
- // Intimidation is committed at selection, not at dawn. Only the victim gets an immediate notice.
- if(p.role==='thug'&&target!==null){const t=get(r,target);t.voteBlockedDay=r.day+1;recordEffect(r,t,'intimidated',{affectedDay:r.day+1});note(t,`${r.day}일 차 밤 · 협박당했습니다. ${r.day+1}일 차 투표에 참여할 수 없습니다.`);}
  finishNightIfReady(r,now);
 }
 function resolveNight(r,now=Date.now()){
@@ -135,9 +134,7 @@ function resolveNight(r,now=Date.now()){
  const guard=successes.find(a=>a.p.role==='gate');
  // Only redirected effects aimed at the original protected player. No recursive redirection.
  const redirect=t=>guard&&t.id===guard.t.id?guard.p:t;
- // Intimidation was applied instantly at submission and cannot be redirected retroactively.
- for(const a of successes.filter(a=>a.p.role==='thug'))replayRows.get(a.p.id).outcome=`${r.day+1}일 차 투표권 박탈`;
- const effective=successes.filter(a=>!['gate','thug'].includes(a.p.role)).map(a=>({...a,original:a.t,t:redirect(a.t)}));
+ const effective=successes.filter(a=>a.p.role!=='gate').map(a=>({...a,original:a.t,t:redirect(a.t)}));
  for(const a of effective)if(a.original.id!==a.t.id)replayRows.get(a.p.id).actualTarget=replayPlayer(a.t);
  const attacks=effective.filter(a=>['mafia','zombie'].includes(a.p.role));
  const hit=new Set(attacks.map(a=>a.t.id));
@@ -164,7 +161,7 @@ function resolveNight(r,now=Date.now()){
  const hacks=[];
  if(guard){
    const intercepted=applied.filter(a=>a.original.id===guard.t.id&&a.t.id===guard.p.id);
-   const labels=intercepted.map(a=>['mafia','zombie'].includes(a.p.role)?'공격':a.p.role==='doctor'?'치료':a.p.role==='mad'?(hit.has(a.t.id)?'치료':'치명적 효과'):a.p.role==='hacker'?'해킹':['police','medium','reporter'].includes(a.p.role)?'정보 확인':a.p.role==='cleric'?'부활':'밤 효과');
+   const labels=intercepted.map(a=>['mafia','zombie'].includes(a.p.role)?'공격':a.p.role==='doctor'?'치료':a.p.role==='mad'?(hit.has(a.t.id)?'치료':'치명적 효과'):a.p.role==='hacker'?'해킹':a.p.role==='thug'?'협박':['police','medium','reporter'].includes(a.p.role)?'정보 확인':a.p.role==='cleric'?'부활':'밤 효과');
    replayRows.get(guard.p.id).outcome=labels.length?'대신 받은 효과: '+[...new Set(labels)].join(' · '):'대신 받은 효과 없음';
  }
  // Information, hacking, contact, and resurrection are retained even if the actor dies. Reporting requires survival.
@@ -183,7 +180,11 @@ function resolveNight(r,now=Date.now()){
  else if(p.role==='reporter'){row.outcome='취재 성공 · 공개 직업: '+ROLES[t.role].name;p.used=true;r.pendingNewspaper={id:id(),targetName:t.name,targetRole:t.role};note(p,'취재 성공! 다음 날 신문을 통해 직업을 공개합니다.')}
  else if(p.role==='medium'){row.outcome='사망자 직업 확인: '+ROLES[t.role].name;recordInvestigation(r,p,t,{targetRole:t.role});note(p,`${t.name}님의 직업은 ${ROLES[t.role].name}입니다.`)}
  else if(p.role==='cleric'){if(!t.alive){t.alive=true;row.outcome='대상 부활 성공';}else row.outcome='대상 이미 생존';}}
- r.pendingMorning={id:id(),nightDay:r.day,before,cancelled,hacks,deaths:r.players.filter(p=>before[p.id]&&!p.alive).map(p=>({id:p.id,name:p.name})),revivals:r.players.filter(p=>!before[p.id]&&p.alive).map(p=>({id:p.id,name:p.name}))};
+ // Intimidation uses the same redirected target as other effects, even if the thug or guard dies.
+ // A dead recipient cannot vote and the effect never falls back to the protected player.
+ const intimidations=[];
+ for(const a of applied.filter(a=>a.p.role==='thug')){const row=replayRows.get(a.p.id);if(a.t.alive){intimidations.push({id:a.t.id,affectedDay:r.day+1});row.outcome=`${r.day+1}일 차 투표권 박탈`;}else row.outcome='대상 사망 · 투표권 박탈 없음';}
+ r.pendingMorning={id:id(),nightDay:r.day,before,cancelled,hacks,intimidations,deaths:r.players.filter(p=>before[p.id]&&!p.alive).map(p=>({id:p.id,name:p.name})),revivals:r.players.filter(p=>!before[p.id]&&p.alive).map(p=>({id:p.id,name:p.name}))};
  replayDay(r).night={actions:[...replayRows.values()],deaths:r.pendingMorning.deaths.map(t=>replayPlayer(get(r,t.id))),revivals:r.pendingMorning.revivals.map(t=>replayPlayer(get(r,t.id))),conversions:[...converted].map(playerId=>replayPlayer(get(r,playerId)))};
  r.actions.clear();r.phase='nightResult';r.deadline=now+6000;
 }

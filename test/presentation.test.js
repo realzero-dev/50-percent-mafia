@@ -93,5 +93,7 @@ test('result popups omit redundant visibility labels while retaining essential c
  }
  assert(!/· 비공개 (결과|알림)|해커의 신원은 공개되지 않습니다/.test(app));
  assert(html.includes('협박당했습니다!')&&html.includes('투표권 박탈'));
- assert(app.includes('투표에 참여할 수 없습니다.'));
+ assert(app.includes('밤사이 건달에게 협박당했습니다. 오늘 투표에 참여할 수 없습니다.'));
+ assert(app.includes("$('threatDay').textContent=n.affectedDay+'일 차 아침'"));
+ assert(app.includes('showMorning();showThreat();'));
 });
