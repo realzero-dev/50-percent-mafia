@@ -80,13 +80,24 @@ test('scene renders finite 3D geometry and anchors the night labels on houses th
  for(const method of ['attachShader','linkProgram','useProgram','enable','bindBuffer','shaderSource','compileShader','enableVertexAttribArray','vertexAttribPointer','drawArrays','viewport','clearColor','clear','uniformMatrix4fv','uniform1f'])gl[method]=()=>{};
  const children=[],canvas={clientWidth:800,clientHeight:220,width:0,height:0,dataset:{},getContext:()=>gl,addEventListener(){}};
  const labels={append(...nodes){children.push(...nodes)}};
- const document={hidden:false,createElement:()=>({dataset:{},style:{},offsetWidth:85,offsetHeight:28,remove(){},addEventListener(){},setAttribute(){}})};
- const sandbox={window:{MafiaVillage:v,MafiaEffects:require('../public/effects'),MafiaAppearance:require('../public/appearance')},document,Math,Float32Array,performance:{now:()=>now*1000},matchMedia:()=>({matches:false}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
+ const document={hidden:false,createElement:()=>({dataset:{},style:{setProperty(k,v){this[k]=v}},offsetWidth:85,offsetHeight:28,children:[],append(...nodes){this.children.push(...nodes)},remove(){this.removed=true},addEventListener(){},setAttribute(){}})};
+ const sandbox={window:{MafiaVillage:v,MafiaEffects:require('../public/effects'),MafiaAppearance:require('../public/appearance'),MafiaSocial:require('../public/social')},document,Math,Float32Array,performance:{now:()=>now*1000},matchMedia:()=>({matches:false}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../public/scene.js'),'utf8'),sandbox);
  const scene=sandbox.window.MafiaScene.create(canvas,labels),p=players(11);
  const s=(phase,day,targets=[])=>view(phase,p,day,{me:{id:'p0',targets}});
  scene.update(s('day',2));now=1;frame(now*1000);
+ // Use real chat messages and the actual scene DOM/geometry path, not just a text helper.
+ const message=(id,senderId,channel,text)=>({id,senderId,channel,day:2,sentAt:1000,text});
+ const chat=[message('one','p1','public','안녕하세요'),message('secret','p2','mafia','비밀'),message('dead','p3','dead','사망 채팅')];
+ scene.update({...s('day',2),chat});now=1.2;frame(now*1000);
+ const visibleSpeech=()=>children.filter(n=>n.className==='world-speech'&&!n.removed);
+ assert.equal(visibleSpeech().length,1);assert.equal(visibleSpeech()[0].children[0].textContent,'안녕하세요');
+ assert.equal(visibleSpeech()[0].style.visibility,'visible');assert(Number.isFinite(parseFloat(visibleSpeech()[0].style.left)));
+ scene.update({...s('day',2),chat:[...chat,message('new','p1','public','새 메시지')]});now=1.4;frame(now*1000);
+ assert.equal(visibleSpeech().length,1);assert.equal(visibleSpeech()[0].children[0].textContent,'새 메시지');
  scene.update(s('night',2,['p1']));now=2;frame(now*1000);
+ assert.equal(visibleSpeech().length,0,'night must remove all bubbles');
+
  let buttons=children.filter(n=>n.className.startsWith('world-label'));
  assert.equal(buttons.length,11);assert(buttons.every(n=>n.dataset.location==='home'));
  assert.equal(buttons.filter(n=>n.className.includes('selectable')).length,1);

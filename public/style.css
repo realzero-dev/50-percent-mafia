@@ -1090,3 +1090,49 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
  #help .guide-video .hint{font-size:10px;margin:0}
 }
 @media(max-width:480px){#help .guide-tabs{gap:4px}#help .guide-tabs button{padding-inline:4px;font-size:11px}}
+
+/* Public chat bubbles float above actual projected nameplates and never intercept taps. */
+#game .world-speech{
+ position:absolute;z-index:195;transform:translate(-50%,-100%);pointer-events:none;
+ max-width:170px;min-width:37px;padding:6px 9px;border-radius:12px;
+ border:1px solid #ddc58e;background:#fff0cf;color:#29251c;
+ font-size:12px;font-weight:650;line-height:1.25;text-align:center;white-space:normal;
+ overflow-wrap:anywhere;box-shadow:0 3px 9px #0006;
+}
+#game .world-speech-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#game .world-speech::after{
+ content:"";position:absolute;left:var(--speech-tail,50%);bottom:-5px;
+ width:8px;height:8px;transform:translateX(-50%) rotate(45deg);
+ background:#fff0cf;border-right:1px solid #ddc58e;border-bottom:1px solid #ddc58e;
+}
+#game #memoOpen[hidden]{display:none!important}
+#roleMemoDialog[open]{
+ width:min(780px,calc(100vw - 20px));max-height:calc(100dvh - 18px);
+ padding:14px 16px;gap:11px;overflow:hidden;background:linear-gradient(150deg,#283d32,#172820);
+ border:1px solid #b69a65;
+}
+#roleMemoDialog .section-heading{align-items:flex-start;flex-shrink:0}
+#roleMemoDialog h2{margin:0;color:#f8e7c0}
+.memo-caption{margin:4px 0 0;font-size:12px;line-height:1.35}
+.memo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:auto;min-height:0;align-content:start}
+.memo-player{display:grid;gap:6px;grid-template-columns:minmax(96px,.9fr) minmax(0,1.35fr);align-items:center;padding:9px;background:#1d3027;border:1px solid #6b806b;border-radius:10px;min-width:0}
+.memo-heading{grid-column:1/-1;display:flex;gap:5px;align-items:center;min-width:0;font-size:13px}
+.memo-heading strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.memo-role-icon{width:25px;height:25px;flex:0 0 25px}
+.memo-role-icon[hidden]{display:none!important}
+.memo-life{margin-left:auto;font-size:11px;white-space:nowrap;color:#b5d7ba}
+.memo-life[data-alive="false"]{color:#c6aaa3}
+.memo-select,.memo-text{width:100%;min-width:0;max-width:100%;min-height:36px;border:1px solid #70836c;background:#12251d;border-radius:7px;color:#f6ecd5;padding:4px 7px;font:inherit;font-size:12px}
+.memo-text::placeholder{color:#aebbac}
+@media(orientation:landscape) and (max-height:620px){
+ #game .world-speech{max-width:122px;font-size:11px;line-height:1.16;padding:4px 6px;border-radius:9px}
+ #game .world-speech-text{-webkit-line-clamp:2}
+ #roleMemoDialog[open]{padding:8px 11px;gap:6px}
+ #roleMemoDialog h2{font-size:17px}.memo-caption{font-size:10px;margin-top:1px}
+ #roleMemoDialog .memo-grid{gap:5px}
+ .memo-player{padding:5px 6px;gap:4px}
+ .memo-heading{font-size:11px;gap:4px}.memo-role-icon{width:18px;height:18px;flex-basis:18px}
+ .memo-life{font-size:10px}.memo-select,.memo-text{min-height:29px;padding:3px 5px;font-size:11px}
+}
+@media(orientation:portrait) and (max-width:560px){.memo-grid{grid-template-columns:1fr}}
+@media(orientation:landscape) and (max-width:670px){#game .mobile-dock button{min-width:36px;padding-inline:3px}}
