@@ -1,8 +1,9 @@
 'use strict';
-// Private, per-match notes and public-only world speech. No memo data is sent to the server.
+// Private, per-match notes and channel-authorized world speech. No memo data is sent to the server.
 (function(root){
  const SPEECH_MS=6500,MAX_NOTE=120,MAX_SPEECH=64;
- const phases=new Set(['lobby','day','vote','ended']);
+ const publicPhases=new Set(['lobby','day','vote','ended']);
+ const mafiaPhases=new Set(['night','nightResult']);
  const shorten=(value,max)=>{const chars=Array.from(String(value??''));return chars.length>max?chars.slice(0,max-1).join('')+'…':chars.join('')};
  function memoKey(s){
   if(!s?.matchId||!s.me?.id||s.phase==='lobby')return null;
@@ -33,14 +34,26 @@
   }
   return {switchMatch,get,set,get size(){return notes.size},get key(){return key}};
  }
- function publicSpeech(s,now=s?.serverTime){
+ function visibleSpeech(s,now=s?.serverTime){
   const out=new Map();
-  if(!s||!phases.has(s.phase)||!Number.isFinite(now))return out;
-  const allowed=new Set((s.players||[]).filter(p=>p.alive).map(p=>p.id));
+  if(!s||!Number.isFinite(now))return out;
+  // The server filters chat and supplies the viewer's readable channels.
+  // Never infer private permissions from a player's role or team label.
+  const channels=new Set(s.me?.chatChannels||['public']);
+  const players=new Map((s.players||[]).map(p=>[p.id,p]));
+  const permits=(m)=>{
+   if(!channels.has(m.channel))return false;
+   const sender=players.get(m.senderId);
+   if(!sender)return false;
+   if(m.channel==='public')return sender.alive===true&&publicPhases.has(s.phase);
+   if(m.channel==='mafia')return s.me?.alive===true&&sender.alive===true&&mafiaPhases.has(s.phase);
+   if(m.channel==='dead')return s.me?.alive===false&&sender.alive===false;
+   return false;
+  };
   for(const m of s.chat||[]){
-   if(m.channel!=='public'||m.day!==s.day||!allowed.has(m.senderId)||!Number.isFinite(m.sentAt)||m.sentAt>now||now-m.sentAt>=SPEECH_MS||typeof m.text!=='string'||!m.text.trim())continue;
+   if(!permits(m)||m.day!==s.day||!Number.isFinite(m.sentAt)||m.sentAt>now||now-m.sentAt>=SPEECH_MS||typeof m.text!=='string'||!m.text.trim())continue;
    const prev=out.get(m.senderId);
-   if(!prev||m.sentAt>=prev.sentAt)out.set(m.senderId,{id:m.id,text:shorten(m.text.replace(/\s+/g,' ').trim(),MAX_SPEECH),sentAt:m.sentAt,expiresAt:m.sentAt+SPEECH_MS});
+   if(!prev||m.sentAt>=prev.sentAt)out.set(m.senderId,{id:m.id,channel:m.channel,text:shorten(m.text.replace(/\s+/g,' ').trim(),MAX_SPEECH),sentAt:m.sentAt,expiresAt:m.sentAt+SPEECH_MS});
   }
   return out;
  }
@@ -102,6 +115,6 @@
   close.addEventListener('click',()=>dialog.close());
   return {update,reset};
  }
- const api={SPEECH_MS,MAX_NOTE,MAX_SPEECH,memoKey,createMemoStore,publicSpeech,placeSpeech,createMemoUI};
+ const api={SPEECH_MS,MAX_NOTE,MAX_SPEECH,memoKey,createMemoStore,visibleSpeech,placeSpeech,createMemoUI};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.MafiaSocial=api;
 })(typeof window!=='undefined'?window:null);

@@ -1091,19 +1091,22 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
 }
 @media(max-width:480px){#help .guide-tabs{gap:4px}#help .guide-tabs button{padding-inline:4px;font-size:11px}}
 
-/* Public chat bubbles float above actual projected nameplates and never intercept taps. */
+/* Authorized chat bubbles float above actual projected nameplates and never intercept taps. */
 #game .world-speech{
+ --speech-bg:#fff0cf;--speech-line:#ddc58e;
  position:absolute;z-index:195;transform:translate(-50%,-100%);pointer-events:none;
  max-width:170px;min-width:37px;padding:6px 9px;border-radius:12px;
- border:1px solid #ddc58e;background:#fff0cf;color:#29251c;
+ border:1px solid var(--speech-line);background:var(--speech-bg);color:#29251c;
  font-size:12px;font-weight:650;line-height:1.25;text-align:center;white-space:normal;
  overflow-wrap:anywhere;box-shadow:0 3px 9px #0006;
 }
+#game .world-speech[data-channel="mafia"]{--speech-bg:#f1c3bb;--speech-line:#ae655a;color:#48211d}
+#game .world-speech[data-channel="dead"]{--speech-bg:#c5d0d6;--speech-line:#8397a7;color:#25323d}
 #game .world-speech-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 #game .world-speech::after{
  content:"";position:absolute;left:var(--speech-tail,50%);bottom:-5px;
  width:8px;height:8px;transform:translateX(-50%) rotate(45deg);
- background:#fff0cf;border-right:1px solid #ddc58e;border-bottom:1px solid #ddc58e;
+ background:var(--speech-bg);border-right:1px solid var(--speech-line);border-bottom:1px solid var(--speech-line);
 }
 #game #memoOpen[hidden]{display:none!important}
 #roleMemoDialog[open]{

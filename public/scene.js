@@ -219,12 +219,12 @@ function createScene(canvas,labels,{preview=false,avatarPreview=false,onSelect=(
  }
  function updateSpeech(s){
   if(!labels||!social)return;
-  const latest=social.publicSpeech(s,s?.serverTime);
+  const latest=social.visibleSpeech(s,s?.serverTime);
   for(const [id,b] of speechNodes)if(!latest.has(id)){b.node.remove();speechNodes.delete(id)}
   for(const [id,message] of latest){
    let b=speechNodes.get(id);
    if(!b){const node=document.createElement('span');node.className='world-speech';node.setAttribute('aria-hidden','true');node.style.visibility='hidden';const copy=document.createElement('span');copy.className='world-speech-text';node.append(copy);labels.append(node);b={node,copy};speechNodes.set(id,b)}
-   if(b.message?.id!==message.id){b.copy.textContent=message.text;b.message=message;}
+   if(b.message?.id!==message.id||b.message?.channel!==message.channel){b.node.dataset.channel=message.channel;b.copy.textContent=message.text;b.message=message;}
   }
  }
  function layoutSpeech(nameplates,w,h){

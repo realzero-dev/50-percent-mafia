@@ -96,11 +96,23 @@ test('scene renders finite 3D geometry and anchors the night labels on houses th
  scene.update({...s('day',2),chat:[...chat,message('new','p1','public','새 메시지')]});now=1.4;frame(now*1000);
  assert.equal(visibleSpeech().length,1);assert.equal(visibleSpeech()[0].children[0].textContent,'새 메시지');
  scene.update(s('night',2,['p1']));now=2;frame(now*1000);
- assert.equal(visibleSpeech().length,0,'night must remove all bubbles');
+ assert.equal(visibleSpeech().length,0,'night must remove public and unauthorized bubbles');
 
  let buttons=children.filter(n=>n.className.startsWith('world-label'));
  assert.equal(buttons.length,11);assert(buttons.every(n=>n.dataset.location==='home'));
  assert.equal(buttons.filter(n=>n.className.includes('selectable')).length,1);
+ // Private channels use the same real projection, and permission changes remove existing nodes.
+ scene.update({...s('night',2,['p1']),me:{id:'p0',alive:true,targets:['p1'],chatChannels:['public','mafia'],role:'mafia'},chat});now=2.2;frame(now*1000);
+ assert.equal(visibleSpeech().length,1);assert.equal(visibleSpeech()[0].dataset.channel,'mafia');
+ assert.equal(visibleSpeech()[0].children[0].textContent,'비밀');assert.equal(visibleSpeech()[0].style.visibility,'visible');
+ scene.update({...s('night',2),chat});now=2.4;frame(now*1000);
+ assert.equal(visibleSpeech().length,0);
+ const deadChatPeople=p.map(a=>({...a,alive:!['p0','p3'].includes(a.id)}));
+ scene.update(view('night',deadChatPeople,2,{me:{id:'p0',alive:false,targets:[],chatChannels:['public','dead']},chat}));now=2.6;frame(now*1000);
+ assert.equal(visibleSpeech().length,1);assert.equal(visibleSpeech()[0].dataset.channel,'dead');
+ assert.equal(visibleSpeech()[0].children[0].textContent,'사망 채팅');assert.equal(visibleSpeech()[0].style.visibility,'visible');
+ scene.update({...s('night',2),me:{id:'p0',alive:true,targets:[],chatChannels:['public']},chat});now=2.8;frame(now*1000);
+ assert.equal(visibleSpeech().length,0);
  // Refresh a linked Mafia viewer and then a citizen: the same DOM labels must recolor without leaking.
  const connected=(phase,role,contacted,allies)=>view(phase,p,2,{me:{id:'p0',role,contacted,targets:['p1'],allies}});
  scene.update(connected('night','hacker',true,[{id:'p1'}]));

@@ -32,9 +32,40 @@ test('each start has a new public match ID even when the same players rematch, a
 });
 test('only latest recent public messages by living players in the same day become speech bubbles',()=>{
  const all=[message('old','one','public',1000),message('first','one','public',8000),message('new','one','public',9000),message('private','one','mafia',9900),message('deadchat','dead','dead',9900),message('deadpublic','dead','public',9900),message('unknown','outsider'),message('yesterday','two','public',9900,{day:1}),message('own','me','public',9500,{text:'나도 말함'}),message('long','two','public',9500,{text:'가'.repeat(100)}),message('future','two','public',12000)];
- const out=social.publicSpeech(state({chat:all}));assert.deepEqual([...out.keys()],['one','me','two']);assert.equal(out.get('one').id,'new');assert.equal(out.get('two').text.length,64);assert(out.get('two').text.endsWith('…'));
- assert.equal(social.publicSpeech(state({chat:all}),19000).size,0);
- for(const phase of ['night','nightResult','judgment','voteResult'])assert.equal(social.publicSpeech(state({phase,chat:all})).size,0);
+ const out=social.visibleSpeech(state({chat:all}));assert.deepEqual([...out.keys()],['one','me','two']);assert.equal(out.get('one').id,'new');assert.equal(out.get('two').text.length,64);assert(out.get('two').text.endsWith('…'));
+ assert.equal(social.visibleSpeech(state({chat:all}),19000).size,0);
+ for(const phase of ['night','nightResult','judgment','voteResult'])assert.equal(social.visibleSpeech(state({phase,chat:all})).size,0);
+});
+test('private speech is restricted to readable channels and current life status',()=>{
+ const all=[message('public','one'),message('secret','two','mafia'),message('deadchat','dead','dead'),message('wrong-dead','one','dead'),message('wrong-mafia','dead','mafia'),message('unknown-channel','one','other')];
+ const see=(phase,alive,chatChannels)=>social.visibleSpeech(state({phase,me:{id:'me',alive,chatChannels},chat:all}));
+ assert.deepEqual([...see('night',true,['public','mafia']).values()].map(m=>m.channel),['mafia']);
+ assert.deepEqual([...see('nightResult',true,['public','mafia']).keys()],['two']);
+ assert.equal(see('night',true,['public']).size,0);
+ assert.deepEqual([...see('day',true,['public','mafia']).keys()],['one']);
+ assert.deepEqual([...see('night',false,['public','dead','mafia']).keys()],['dead']);
+ assert.deepEqual([...see('day',false,['public','dead']).keys()],['one','dead']);
+ assert.equal(see('night',true,['public','dead']).size,0);
+ assert.equal(see('night',false,['public']).size,0);
+ assert.equal(see('night',true,['public','other']).size,0);
+});
+test('real server states expose private bubbles only to eligible viewers, including contacted helpers',()=>{
+ const r=g.newRoom('TEST','M');
+ const mafia=r.players[0],h=g.join(r,'H'),z=g.join(r,'Z'),c=g.join(r,'C'),d=g.join(r,'D'),d2=g.join(r,'D2');
+ for(const [p,role] of [[mafia,'mafia'],[h,'hacker'],[z,'zombie'],[c,'police'],[d,'doctor'],[d2,'medium']])p.role=role;
+ r.phase='night';r.day=2;d.alive=false;d2.alive=false;
+ g.chat(r,mafia,'비밀','mafia');g.chat(r,d,'사망 채팅','dead');
+ const messages=p=>g.state(r,p).chat;
+ const bubbles=p=>[...social.visibleSpeech(g.state(r,p)).values()].map(m=>m.channel);
+ assert.deepEqual(bubbles(mafia),['mafia']);
+ for(const p of [c,h,z]){assert.equal(messages(p).length,0);assert.deepEqual(bubbles(p),[]);}
+ for(const p of [d,d2]){assert.deepEqual(messages(p).map(m=>m.channel),['dead']);assert.deepEqual(bubbles(p),['dead']);}
+ h.contacted=true;z.turned=true;
+ for(const p of [h,z])assert.deepEqual(bubbles(p),['mafia']);
+ h.alive=false;assert.deepEqual(bubbles(h),['dead']);
+ h.alive=true;assert.deepEqual(bubbles(h),['mafia']);
+ r.phase='day';assert.equal(bubbles(mafia).length,0);assert.deepEqual(bubbles(d),['dead']);
+ r.day++;assert.equal(bubbles(d).length,0);
 });
 test('speech positioning is finite, clamped, and avoids nameplates in a short landscape when room permits',()=>{
  const names=[{id:'one',x:90,y:100,w:50,h:23},{id:'two',x:135,y:110,w:50,h:23},{id:'me',x:300,y:105,w:50,h:23}];
@@ -48,7 +79,7 @@ test('speech positioning is finite, clamped, and avoids nameplates in a short la
 test('memo menu, script and private client-only integration are present',()=>{
  const html=fs.readFileSync(require.resolve('../public/index.html'),'utf8'),app=fs.readFileSync(require.resolve('../public/app.js'),'utf8'),sc=fs.readFileSync(require.resolve('../public/scene.js'),'utf8');
  assert(html.includes('id="memoOpen"'));assert(html.includes('id="roleMemoDialog"'));assert(html.indexOf('/social.js')<html.indexOf('/scene.js'));
- assert(app.includes('memoUI?.update(s)'));assert(app.includes('memoUI?.reset()'));assert(sc.includes('social.publicSpeech(s,s?.serverTime)'));assert(sc.includes("b.copy.textContent=message.text"));
+ assert(app.includes('memoUI?.update(s)'));assert(app.includes('memoUI?.reset()'));assert(sc.includes('social.visibleSpeech(s,s?.serverTime)'));assert(sc.includes("b.copy.textContent=message.text"));
 });
 test('memo dialog edits are retained across polling and refresh and hidden at a new match',()=>{
  function node(tag){
