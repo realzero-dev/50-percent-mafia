@@ -49,10 +49,17 @@
   const channels={public:'전체 공개',mafia:'마피아만',dead:'사망자만'};
   function available(){return !!state&&Object.hasOwn(channels,state.me?.chatChannel)&&!pending&&(state.me.emoteReadyAt||0)<=state.serverTime}
   function sync(){
-   const channel=state?.me?.chatChannel;
-   button.hidden=!Object.hasOwn(channels,channel);button.disabled=!available();
-   button.title=button.disabled&&!button.hidden?'잠시 후 다시 사용할 수 있습니다.':'캐릭터 이모션';
-   if(dialog.open){if(!available())dialog.close();else channelLabel.textContent=channels[channel]}
+   const channel=state?.me?.chatChannel,allowed=available(),hasChannel=Object.hasOwn(channels,channel);
+   // Keep the entry point in the dock in every phase; show the reason inside
+   // the menu instead of silently removing the button.
+   button.hidden=!state;button.disabled=!state||pending;
+   button.dataset.available=String(allowed);
+   button.title='캐릭터 이모션';
+   if(!state&&dialog.open)dialog.close();
+   const remain=Math.max(0,Math.ceil(((state?.me?.emoteReadyAt||0)-(state?.serverTime||0))/1000));
+   const hint=!hasChannel?'현재 단계에서는 이모션을 사용할 수 없습니다.':pending?'이모션을 전송하는 중입니다.':remain>0?channels[channel]+' · '+remain+'초 후 다시 사용':channels[channel];
+   if(channelLabel.textContent!==hint)channelLabel.textContent=hint;
+   for(const choice of grid.children)choice.disabled=!allowed;
   }
   for(const [kind,info] of Object.entries(EMOTES)){
    const b=document.createElement('button');b.type='button';b.className='emote-choice';b.dataset.emote=kind;
@@ -62,7 +69,7 @@
     pending=true;dialog.close();showWorld();sync();try{await send({kind,channel,phase,day})}finally{pending=false;sync()}
    });grid.append(b);
   }
-  button.addEventListener('click',()=>{if(available()){channelLabel.textContent=channels[state.me.chatChannel];dialog.showModal()}});
+  button.addEventListener('click',()=>{if(state&&!pending&&!dialog.open){sync();dialog.showModal()}});
   close.addEventListener('click',()=>dialog.close());
   return {update(s){state=s;sync()},reset(){state=null;pending=false;sync()}};
  }

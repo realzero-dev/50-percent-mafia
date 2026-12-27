@@ -67,9 +67,12 @@ test('picker closes and sends only the selected gesture on current authorized ch
   assert.equal(grid.children.length,6);button.listeners.click();assert(dialog.open);assert.equal(channelLabel.textContent,'마피아만');
   await grid.children.find(b=>b.dataset.emote==='middle').listeners.click();
   assert.deepEqual(sent,[{kind:'middle',channel:'mafia',phase:'night',day:2}]);assert.equal(world,1);assert(!dialog.open);
-  ui.update({phase:'night',day:2,serverTime:10000,me:{chatChannel:null}});assert(button.hidden);button.listeners.click();assert(!dialog.open);
-  ui.update({phase:'day',day:3,serverTime:10000,me:{chatChannel:'public',emoteReadyAt:12000}});assert(button.disabled);
-  ui.reset();assert(button.hidden);
+  ui.update({phase:'night',day:2,serverTime:10000,me:{chatChannel:null}});assert(!button.hidden);button.listeners.click();assert(dialog.open);
+  assert.equal(channelLabel.textContent,'현재 단계에서는 이모션을 사용할 수 없습니다.');assert(grid.children.every(b=>b.disabled));
+  await grid.children[0].listeners.click();assert.equal(sent.length,1);
+  ui.update({phase:'day',day:3,serverTime:10000,me:{chatChannel:'public',emoteReadyAt:12000}});assert(!button.disabled);assert(dialog.open);assert.match(channelLabel.textContent,/2초 후/);assert(grid.children.every(b=>b.disabled));
+  ui.update({phase:'day',day:3,serverTime:12000,me:{chatChannel:'public',emoteReadyAt:12000}});assert(grid.children.every(b=>!b.disabled));assert.equal(channelLabel.textContent,'전체 공개');
+  ui.reset();assert(button.hidden);assert(!dialog.open);
  }finally{global.document=before;}
 });
 test('HTTP emote action validates session, channel, phase and prevents spam',async()=>{
@@ -78,6 +81,12 @@ test('HTTP emote action validates session, channel, phase and prevents spam',asy
  async function post(data,session){const res=await fetch(base+'/api/action',{method:'POST',headers:{'Content-Type':'application/json',...(session?{'X-Room':session.code,Authorization:'Bearer '+session.token}:{})},body:JSON.stringify(data)});return {status:res.status,...await res.json()};}
  try {
   const a=await post({action:'create',name:'host'}),b=await post({action:'join',name:'other',code:a.code});
+  const index=await fetch(base),html=await index.text();
+  assert.match(index.headers.get('cache-control'),/no-store/);
+  const dock=html.match(/<nav id="mobileDock"[\s\S]*?<\/nav>/)[0];
+  assert.match(dock,/id="emoteOpen"/);assert(!html.match(/<div class="world-tools">[\s\S]*?<\/div>/)[0].includes('emoteOpen'));
+  assert.match(html,/\/social\.js\?v=0\.5\.39/);
+  const script=await fetch(base+'/social.js?v=0.5.39');assert.equal(script.status,200);assert.match(script.headers.get('cache-control'),/no-store/);
   const body={action:'emote',kind:'middle',channel:'public',phase:'lobby',day:0};
   assert.equal((await post(body)).status,400);
   assert.equal((await post({...body,channel:'mafia'},a)).status,400);

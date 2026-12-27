@@ -30,7 +30,7 @@ function tutorialVideo(req,res){
 }
 const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost');const pathname=url.pathname;
  if(pathname==='/tutorial.mp4'&&['GET','HEAD'].includes(req.method))return tutorialVideo(req,res);
- if(req.method==='GET'&&assets[pathname]){const [f,mime]=assets[pathname];res.writeHead(200,{'Content-Type':mime,'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache','Content-Security-Policy':"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});return res.end(fs.readFileSync(path.join(publicDir,f)))}
+ if(req.method==='GET'&&assets[pathname]){const [f,mime]=assets[pathname];res.writeHead(200,{'Content-Type':mime,'X-Content-Type-Options':'nosniff','Cache-Control':/^(?:text\/html|text\/css|text\/javascript)/.test(mime)?'no-store, max-age=0, must-revalidate':'no-cache','Content-Security-Policy':"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});return res.end(fs.readFileSync(path.join(publicDir,f)))}
  if(req.method==='GET'&&pathname==='/health')return json(res,200,{ok:true});
  if(req.method==='GET'&&pathname==='/api/roles')return json(res,200,g.ROLES);
  if(req.method==='GET'&&pathname==='/api/duel'){

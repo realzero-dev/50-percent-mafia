@@ -1142,9 +1142,9 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
 
 /* Compact, touch-friendly character emote picker. The world stays in view. */
 #game #emoteOpen[hidden]{display:none!important}
-#game .world-tools .emote-open{min-width:76px;font-size:12px;white-space:nowrap;color:#ffe1a1}
-#game .world-tools .emote-open span{font-size:18px;vertical-align:-1px}
-#game .world-tools .emote-open:disabled{opacity:.45}
+#game .mobile-dock .emote-open{color:#ffe1a1;border-color:#b49762;white-space:nowrap}
+#game .mobile-dock .emote-open[data-available="false"]{color:#d5c6a8;border-color:#667a6555}
+#game .emote-choice:disabled{opacity:.48;cursor:not-allowed}
 #emoteDialog[open]{width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 16px);padding:14px;display:grid;gap:10px;background:linear-gradient(150deg,#293f34,#192921);border:1px solid #b69a65}
 #emoteDialog .section-heading{align-items:center}
 #emoteDialog .section-heading h2{margin:0;font-size:17px}
@@ -1154,8 +1154,6 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
 .emote-choice:hover,.emote-choice:focus-visible{background:#3c5140;border-color:#e4c887}
 .emote-icon{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:27px;line-height:1.1}
 @media(orientation:landscape) and (max-height:620px){
- #game .world-tools .emote-open{min-width:66px;font-size:11px}
- #game .world-tools .emote-open span{font-size:16px}
  #emoteDialog[open]{width:min(395px,calc(100vw - 24px));padding:10px;gap:6px}
  .emote-grid{gap:6px}.emote-grid .emote-choice{min-height:55px;font-size:11px}.emote-icon{font-size:23px}
 }
@@ -1166,3 +1164,5 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
  #game .world-emote-badge[data-channel="mafia"]{background:#f1c3bb;border-color:#ae655a}
  #game .world-emote-badge[data-channel="dead"]{background:#c5d0d6;border-color:#8397a7}
 }
+
+@media(orientation:landscape) and (max-width:670px){#game .mobile-dock{gap:2px}#game .mobile-dock button{min-width:36px;padding-inline:3px}#game .mobile-dock .emote-open{min-width:40px}}
