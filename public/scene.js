@@ -89,10 +89,38 @@ function makeVillage(){const m=new Mesh();m.cyl(0,-.94,0,10.3,10.15,.84,'#4e4d38
  }
  return new Float32Array(m.data)
 }
-function avatar(m,p,i,x,z,angle,time,selected,isMe,raised,walking=false){
- const look=appearance.normalize(p.appearance,i),ca=appearance.option('color',look.color).hex,skin=appearance.option('skin',look.skin).hex,a=angle,y=raised?.44:.082;
- if(walking){m.cyl(x,y-.009,z,.33,.33,.012,'#777362',12)}else{m.cyl(x,y-.004,z,.68,.68,.012,'#686653',18);m.cyl(x,y+.01,z,.55,.55,.018,p.alive?'#8c8b74':'#79786b',18);}
- if(!walking&&(selected||isMe))m.ring(x,y+.033,z,.58,.105,selected?'#ffe4a5':'#cdeaaf',32,.62);
+// 3D arm joints and articulated hands, shared by plaza characters and private miniatures.
+function armSegment(m,from,to,r1,r2,color){
+ const delta=sub(to,from),length=Math.hypot(...delta);if(length<.002)return;
+ const axis=norm(delta),u=norm(cross(Math.abs(axis[2])>.92?[1,0,0]:[0,0,1],axis)),v=cross(axis,u);
+ m.cyl(...from,r1,r2,length,color,8,0,0,q=>q.map((_,i)=>u[i]*q[0]+axis[i]*q[1]+v[i]*q[2]));
+}
+function animatedArm(m,local,b,ball,side,pose,weight,coat,skin){
+ const mix=(a,b)=>a.map((v,i)=>v+(b[i]-v)*weight),shoulder=[side*.34,.93,0];
+ const elbow=mix([side*.38,.74,0],pose.elbow),hand=mix([side*.37,.52,.045],pose.hand);
+ armSegment(m,local(...shoulder),local(...elbow),.135,.12,coat);
+ ball(...elbow,.12,.115,.12,coat);
+ armSegment(m,local(...elbow),local(...hand),.12,.095,coat);
+ const [x,y,z]=hand;
+ if(pose.style==='middle'&&weight>.42){
+  // A palm/fist with four curled fingers and exactly one raised central finger.
+  // Exaggerate the fingertip slightly for the small landscape plaza camera.
+  b(x,y-.105,z,.33,.25,.22,skin);
+  for(const dx of [-.11,-.025,.065,.135])ball(x+dx,y+.015,z+.08,.053,.073,.067,skin);
+  ball(x-.145,y-.025,z+.07,.074,.10,.068,skin);
+  const height=.30*weight;
+  b(x+.015,y+.07,z,.092,height,.115,skin);
+  ball(x+.015,y+.07+height,z,.05,.055,.06,skin);
+ }else if(pose.style==='open'&&weight>.45){
+  b(x,y-.095,z,.25,.22,.115,skin);
+  for(const dx of [-.09,-.03,.03,.09])b(x+dx,y+.09,z,.047,.11+.065*(1-Math.abs(dx)*5),.09,skin);
+  ball(x+side*.145,y+.01,z,.055,.086,.055,skin);
+ }else ball(...hand,.125,.125,.125,skin);
+}
+function avatar(m,p,i,x,z,angle,time,selected,isMe,raised,walking=false,gesture=null,mini=false){
+ const look=appearance.normalize(p.appearance,i),ca=appearance.option('color',look.color).hex,skin=appearance.option('skin',look.skin).hex,a=angle+(gesture?.turn||0),y=raised?.44:.082;
+ if(!mini){if(walking)m.cyl(x,y-.009,z,.33,.33,.012,'#777362',12);else{m.cyl(x,y-.004,z,.68,.68,.012,'#686653',18);m.cyl(x,y+.01,z,.55,.55,.018,p.alive?'#8c8b74':'#79786b',18);}}
+ if(!mini&&!walking&&(selected||isMe))m.ring(x,y+.033,z,.58,.105,selected?'#ffe4a5':'#cdeaaf',32,.62);
  if(!p.alive){
    m.box(x,y+.032,z,.79,.13,.50,'#6b746a',a);
    m.box(x,y+.15,z,.54,.60,.29,'#929c91',a);
@@ -101,7 +129,7 @@ function avatar(m,p,i,x,z,angle,time,selected,isMe,raised,walking=false){
    const crossP=offset(rotation([0,.27,.155],a),x,y,z);m.box(...crossP,.065,.31,.026,'#c8c9b8',a);return [x,y+1.10,z]
  }
  const stride=walking?Math.sin(time*13+i*.7)*.17:0,stepL=Math.max(0,stride)*.45,stepR=Math.max(0,-stride)*.45;
- const bob=walking?Math.abs(Math.sin(time*13+i*.7))*.065:Math.sin(time*2.0+i*1.37)*.038,base=y+bob;
+ const bob=walking?Math.abs(Math.sin(time*13+i*.7))*.065:Math.sin(time*2.0+i*1.37)*.038,base=y+bob+(gesture?.bounce||0);
  const local=(xx,yy,zz)=>offset(rotation([xx,yy,zz],a),x,base,z);
  const b=(xx,yy,zz,w,h,d,c,em=0)=>m.box(...local(xx,yy,zz),w,h,d,c,a,em);
  const ball=(xx,yy,zz,rx_,ry_,rz_,c,em=0)=>m.ball(...local(xx,yy,zz),rx_,ry_,rz_,c,em,9,5,a);
@@ -110,12 +138,17 @@ function avatar(m,p,i,x,z,angle,time,selected,isMe,raised,walking=false){
  m.cyl(...local(0,.45,0),.39,.30,.57,ca,10,a);
  b(0,.47,.02,.73,.085,.19,'#3e3930');b(0,.49,.39,.16,.12,.04,'#d5b46f');
  b(0,.79,.28,.19,.21,.06,'#ddc399');
- ball(-.36,.74,-stride*.35,.15,.26,.15,ca);ball(.36,.74,stride*.35,.15,.26,.15,ca);
- ball(-.37,.52,.045-stride,.12,.12,.12,skin);ball(.37,.52,.045+stride,.12,.12,.12,skin);
+ if(gesture){
+  animatedArm(m,local,b,ball,-1,gesture.left,gesture.weight,ca,skin);
+  animatedArm(m,local,b,ball,1,gesture.right,gesture.weight,ca,skin);
+ }else{
+  ball(-.36,.74,-stride*.35,.15,.26,.15,ca);ball(.36,.74,stride*.35,.15,.26,.15,ca);
+  ball(-.37,.52,.045-stride,.12,.12,.12,skin);ball(.37,.52,.045+stride,.12,.12,.12,skin);
+ }
  ball(0,1.31,0,.35,.38,.34,skin);ball(-.34,1.30,.005,.075,.11,.075,skin);ball(.34,1.30,.005,.075,.11,.075,skin);
  const hair='#59443a';
  ball(0,1.52,-.035,.36,.22,.34,hair);ball(-.26,1.44,-.105,.115,.22,.18,hair);ball(.25,1.44,-.10,.105,.19,.18,hair);
- ball(-.135,1.34,.298,.043,.059,.025,'#26332e');ball(.135,1.34,.298,.043,.059,.025,'#26332e');ball(0,1.21,.326,.075,.075,.042,skin);b(0,1.13,.317,.11,.023,.027,'#955d4e');
+ ball(-.135,1.34,.298,.043,.059,.025,'#26332e');ball(.135,1.34,.298,.043,.059,.025,'#26332e');ball(0,1.21,.326,.075,.075,.042,skin);b(0,1.13,.317,gesture?.kind==='laugh'?.17:.11,gesture?.kind==='laugh'?.085:.023,.027,'#955d4e');
  // Outfit silhouette and hat are chosen independently of the role or team.
  if(look.outfit==='coat'){
   b(-.19,.28,.035,.32,.36,.42,ca);b(.19,.28,.035,.32,.36,.42,ca);
@@ -136,7 +169,7 @@ function avatar(m,p,i,x,z,angle,time,selected,isMe,raised,walking=false){
   case 'top':m.cyl(...local(0,1.55,0),.45,.45,.075,'#373b3b',14,a);m.cyl(...local(0,1.62,0),.29,.31,.43,ca,12,a);m.cyl(...local(0,1.63,0),.31,.31,.09,'#d5b46f',12,a);break;
   default:ball(.18,1.66,-.13,.13,.16,.13,hair);
  }
- if(p.ready)m.ring(x,y+.052,z,.69,.035,'#c3e5a8',28,.65);
+ if(p.ready&&!mini)m.ring(x,y+.052,z,.69,.035,'#c3e5a8',28,.65);
  return [x,base+(look.hat==='top'?2.19:2.07),z]
 }
 // Animated public life changes are built from the actual avatar mesh, never from a role.
@@ -150,8 +183,8 @@ function transformLife(m,start,x,y,z,heading,scale,tilt){
    m.data[k+3]=n[0];m.data[k+4]=n[1];m.data[k+5]=n[2];
  }
 }
-function lifeAvatar(m,p,i,x,z,angle,time,selected,self,raised,transition,walking,reduced){
- if(!transition||reduced||time-transition.time>=1.8)return avatar(m,p,i,x,z,angle,time,selected,self,raised,walking);
+function lifeAvatar(m,p,i,x,z,angle,time,selected,self,raised,transition,walking,reduced,gesture=null){
+ if(!transition||reduced||time-transition.time>=1.8)return avatar(m,p,i,x,z,angle,time,selected,self,raised,walking,gesture);
  const t=clamp((time-transition.time)/1.8,0,1),y=raised?.44:.082,pose=effects.lifePose(t,p.alive),col=p.alive?'#e9f4b5':'#c58f88';
  if(pose.body>.015){const start=m.data.length;avatar(m,{...p,alive:true},i,x,z,angle,time,false,false,raised,false);transformLife(m,start,x,y,z,angle,pose.body,pose.tilt)}
  if(pose.grave>.015){const start=m.data.length;avatar(m,{...p,alive:false},i,x,z,angle,time,false,false,raised,false);transformLife(m,start,x,y,z,angle,pose.grave,0)}
@@ -159,6 +192,13 @@ function lifeAvatar(m,p,i,x,z,angle,time,selected,self,raised,transition,walking
  for(let k=0;k<8;k++){const v=k*TAU/8+t*1.6,r=.45+t*.58,yy=y+.12+(p.alive?t:1-t)*1.65;m.ball(x+Math.cos(v)*r,yy,z+Math.sin(v)*r,.045,.085,.045,col,.9,5,3)}
  if(p.alive&&t>.35){const r=.34+(1-t)*.22;m.cyl(x,y+.03,z,r,r*.48,.06,'#f2e9b0',18,0,.8)}
  return [x,y+(p.alive?2.02:1.10),z];
+}
+// A private gesture miniature is separate from physical movement, so a mafia
+// never appears to leave home and the grave remains a grave for other viewers.
+function miniGesture(m,p,i,anchor,heading,time,gesture){
+ const [x,y,z]=anchor,start=m.data.length,scale=.76;
+ avatar(m,{...p,alive:true,ready:false},i,x,z,heading,time,false,false,false,false,gesture,true);
+ for(let k=start;k<m.data.length;k+=10){m.data[k]=x+(m.data[k]-x)*scale;m.data[k+1]=y+.12+(m.data[k+1]-.082)*scale;m.data[k+2]=z+(m.data[k+2]-z)*scale;}
 }
 // A small luminous 3D prop in the viewer's own scene. All props represent an
 // accepted choice, not the result of the attack, investigation or protection.
@@ -194,7 +234,7 @@ function shader(gl,type,source){let s=gl.createShader(type);gl.shaderSource(s,so
 function createScene(canvas,labels,{preview=false,avatarPreview=false,onSelect=()=>{},fallback=null}={}){
  let gl=null,ctx=null,program=null,ap,an,ac,vp,nightU,staticBuffer,dynamicBuffer;const village=avatarPreview?new Float32Array():makeVillage();let previewLook=appearance.defaultFor(0);
  try{gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('WebGL unavailable');program=gl.createProgram();gl.attachShader(program,shader(gl,gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl,gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.enable(gl.DEPTH_TEST);ap=gl.getAttribLocation(program,'aPos');an=gl.getAttribLocation(program,'aNormal');ac=gl.getAttribLocation(program,'aColor');vp=gl.getUniformLocation(program,'uVP');nightU=gl.getUniformLocation(program,'uNight');staticBuffer=gl.createBuffer();dynamicBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,staticBuffer);gl.bufferData(gl.ARRAY_BUFFER,village,gl.STATIC_DRAW);canvas.dataset.renderer='webgl'}catch(e){if(gl){const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement}gl=null;ctx=canvas.getContext('2d',{alpha:false});canvas.dataset.renderer='canvas3d';if(!ctx){if(fallback)fallback.hidden=false;return {update(){},select(){},reset(){},zoomBy(){},playAbility(){},clearAbility(){},setAppearance(){}}}}
- const mobileZoom=matchMedia('(orientation: landscape) and (max-height: 620px)'),reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');let state=null,stateSync=0,selection=null,angle=.10,night=0,drag=null,last=0,zoom=1,focus=0,overview=0,privateCue=null;const labelMap=new Map(),leaderMap=new Map(),labelSize=new Map(),speechNodes=new Map(),transitions=new Map(),movement=villageLayout.createMovement();
+ const mobileZoom=matchMedia('(orientation: landscape) and (max-height: 620px)'),reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');let state=null,stateSync=0,selection=null,angle=.10,night=0,drag=null,last=0,zoom=1,focus=0,overview=0,privateCue=null;const labelMap=new Map(),leaderMap=new Map(),labelSize=new Map(),speechNodes=new Map(),emoteNodes=new Map(),transitions=new Map(),movement=villageLayout.createMovement();
  const mock=Array.from({length:7},(_,i)=>({id:'p'+i,name:'',alive:true}));
  function draw(buffer,count){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);for(const [a,n,o] of [[ap,3,0],[an,3,12],[ac,4,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,40,o)}gl.drawArrays(gl.TRIANGLES,0,count/10)}
  // A software 3D depth buffer avoids painter-order artifacts on low-end/unsupported GPUs.
@@ -227,20 +267,33 @@ function createScene(canvas,labels,{preview=false,avatarPreview=false,onSelect=(
    if(b.message?.id!==message.id||b.message?.channel!==message.channel){b.node.dataset.channel=message.channel;b.copy.textContent=message.text;b.message=message;}
   }
  }
+ // In a very short mobile landscape the actual 3D fingers may span only a
+ // few pixels. A tiny, permission-filtered badge supplements the physical pose.
+ function updateEmoteBadges(s){
+  if(!labels||!social)return;
+  const latest=mobileZoom.matches?social.visibleEmotes(s,s?.serverTime):new Map();
+  for(const [id,b] of emoteNodes)if(!latest.has(id)){b.node.remove();emoteNodes.delete(id)}
+  for(const [id,e] of latest){
+   let b=emoteNodes.get(id);
+   if(!b){const node=document.createElement('span');node.className='world-emote-badge';node.style.visibility='hidden';node.setAttribute('aria-hidden','true');labels.append(node);b={node};emoteNodes.set(id,b)}
+   if(b.message?.id!==e.id){b.node.dataset.channel=e.channel;b.node.textContent=social.EMOTES[e.kind].icon;b.message={...e,expiresAt:e.sentAt+social.EMOTE_MS};}
+  }
+ }
  function layoutSpeech(nameplates,w,h){
-  if(!speechNodes.size||!social)return;
+  if((!speechNodes.size&&!emoteNodes.size)||!social)return;
   const serverNow=(state?.serverTime??0)+Math.max(0,Date.now()-stateSync);
-  const byId=new Map(nameplates.map(p=>[p.id,p])),items=[];
-  for(const [id,b] of speechNodes){
-   if(serverNow>=b.message.expiresAt){b.node.remove();speechNodes.delete(id);continue;}
+  const byId=new Map(nameplates.map(p=>[p.id,p])),items=[],nodes=new Map();
+  for(const [map,prefix,defaultW,defaultH] of [[speechNodes,'speech:',104,32],[emoteNodes,'emote:',27,27]])for(const [id,b] of map){
+   if(serverNow>=b.message.expiresAt||(map===emoteNodes&&!mobileZoom.matches)){b.node.remove();map.delete(id);continue;}
    const a=byId.get(id);
    if(!a){b.node.style.visibility='hidden';continue;}
-   items.push({id,x:a.x,y:a.y-a.h-8,w:b.node.offsetWidth||104,h:b.node.offsetHeight||32,sentAt:b.message.sentAt});
+   const key=prefix+id;nodes.set(key,b.node);
+   items.push({id:key,x:a.x,y:a.y-a.h-8,w:b.node.offsetWidth||defaultW,h:b.node.offsetHeight||defaultH,sentAt:b.message.sentAt});
   }
   const positions=social.placeSpeech(items,nameplates,w,h);
-  for(const [id,p] of positions){const n=speechNodes.get(id).node;n.style.left=p.x+'px';n.style.top=p.y+'px';n.style.setProperty('--speech-tail',p.tail+'px');n.style.visibility='visible';}
+  for(const [id,p] of positions){const n=nodes.get(id);n.style.left=p.x+'px';n.style.top=p.y+'px';n.style.setProperty('--speech-tail',p.tail+'px');n.style.visibility='visible';}
  }
- function update(s){if(s&&s.phase==='judgment'&&(!state||state.code!==s.code||!villageLayout.judgmentTarget(state)))focus=1;if(s&&state&&(villageLayout.isHomePhase(s.phase)!==villageLayout.isHomePhase(state.phase)))zoom=1;const now=performance.now()/1000;if(!s||!state||s.code!==state.code||s.phase==='lobby'||state.phase==='ended'&&s.phase!=='ended')transitions.clear();if(!s||!state||s.code!==state.code||!villageLayout.isHomePhase(s.phase))privateCue=null;for(const p of effects.lifeChanges(state,s))transitions.set(p.id,{time:now});state=s;stateSync=Date.now();movement.update(s,now);updateSpeech(s);if(!labels)return;const ids=new Set(s?.players.map(p=>p.id)||[]);for(const [id,l] of labelMap)if(!ids.has(id)){l.remove();labelMap.delete(id);leaderMap.get(id)?.remove();leaderMap.delete(id);labelSize.delete(id);transitions.delete(id)}for(const p of s?.players||[]){let l=labelMap.get(p.id);if(!l){l=document.createElement('button');l.type='button';l.className='world-label';l.addEventListener('click',()=>onSelect(p.id));const line=document.createElement('span');line.className='home-label-line';line.hidden=true;line.setAttribute('aria-hidden','true');labels.append(line,l);labelMap.set(p.id,l);leaderMap.set(p.id,line)}const home=p.alive&&villageLayout.isHomePhase(s.phase);l.textContent=p.name+(p.id===s.me.id?' (나)':'')+(p.alive?'':' †');l.title=home?p.name+'의 집':p.name;l.dataset.location=home?'home':p.alive?'plaza':'grave'}}
+ function update(s){if(s&&s.phase==='judgment'&&(!state||state.code!==s.code||!villageLayout.judgmentTarget(state)))focus=1;if(s&&state&&(villageLayout.isHomePhase(s.phase)!==villageLayout.isHomePhase(state.phase)))zoom=1;const now=performance.now()/1000;if(!s||!state||s.code!==state.code||s.phase==='lobby'||state.phase==='ended'&&s.phase!=='ended')transitions.clear();if(!s||!state||s.code!==state.code||!villageLayout.isHomePhase(s.phase))privateCue=null;for(const p of effects.lifeChanges(state,s))transitions.set(p.id,{time:now});state=s;stateSync=Date.now();movement.update(s,now);updateSpeech(s);updateEmoteBadges(s);if(!labels)return;const ids=new Set(s?.players.map(p=>p.id)||[]);for(const [id,l] of labelMap)if(!ids.has(id)){l.remove();labelMap.delete(id);leaderMap.get(id)?.remove();leaderMap.delete(id);labelSize.delete(id);transitions.delete(id)}for(const p of s?.players||[]){let l=labelMap.get(p.id);if(!l){l=document.createElement('button');l.type='button';l.className='world-label';l.addEventListener('click',()=>onSelect(p.id));const line=document.createElement('span');line.className='home-label-line';line.hidden=true;line.setAttribute('aria-hidden','true');labels.append(line,l);labelMap.set(p.id,l);leaderMap.set(p.id,line)}const home=p.alive&&villageLayout.isHomePhase(s.phase);l.textContent=p.name+(p.id===s.me.id?' (나)':'')+(p.alive?'':' †');l.title=home?p.name+'의 집':p.name;l.dataset.location=home?'home':p.alive?'plaza':'grave'}}
  function labelStyle(){if(!labels||!state)return;for(const p of state.players){const l=labelMap.get(p.id);if(!l)continue;const allowed=state.me.targets.includes(p.id);l.className='world-label'+(effects.isKnownMafia(state,p.id)?' mafia-ally-name':'')+(p.id===state.me.id?' me':'')+(!p.alive?' dead':'')+(allowed?' selectable':'')+(p.id===selection?' selected':'')+(state.phase==='lobby'&&p.ready?' ready':'')+(l.dataset.location==='home'?' home':'')+(villageLayout.judgmentTarget(state)===p.id?' judgment-target':'');l.disabled=!allowed;l.setAttribute('aria-label',`${p.name}${allowed?' 선택':''}`)}for(const [id,l] of labelMap){labelSize.set(id,{w:l.offsetWidth||80,h:l.offsetHeight||26})}}
  function reset(){angle=.10;zoom=1}
  function zoomBy(f){zoom=clamp(zoom*f,.76,1.85)}
@@ -273,6 +326,7 @@ function createScene(canvas,labels,{preview=false,avatarPreview=false,onSelect=(
  mat[12]-=.54*focus;
  if(gl){gl.useProgram(program);gl.uniformMatrix4fv(vp,false,mat);gl.uniform1f(nightU,night);draw(staticBuffer,village.length)}
  const m=new Mesh(),count=players.length,doors=new Map(),anchors=[];
+ const emoteNow=(s?.serverTime??0)+Math.max(0,Date.now()-stateSync),emotes=social?.visibleEmotes(s,emoteNow)||new Map();
  for(let i=0;i<count;i++){
   const p=players[i],slot=villageLayout.slotFor(i,count),home=villageLayout.homes[slot];
   const pose=preview?{pos:villageLayout.seatFor(i,count),visible:true,mode:'plaza',moving:false,heading:Math.atan2(-home.x,-home.z),doorOpen:0}:movement.sample(p.id,time,reduceMotion.matches);
@@ -280,7 +334,12 @@ function createScene(canvas,labels,{preview=false,avatarPreview=false,onSelect=(
   doors.set(slot,pose.doorOpen);
   const [x,z]=pose.pos,raised=pose.mode==='judgment'&&Math.hypot(x,z)<1.3,self=s?.me.id===p.id,chosen=selection===p.id;
   let loc=null;
-  if(pose.visible)loc=lifeAvatar(m,p,slot,x,z,raised&&!pose.moving?A:pose.heading,time,chosen,self,raised,transitions.get(p.id),pose.moving,reduceMotion.matches);
+  const e=emotes.get(p.id),gesture=e?social.emotePose(e.kind,emoteNow-e.sentAt,reduceMotion.matches):null;
+  const plazaGesture=gesture&&e.channel==='public'&&p.alive&&!pose.moving&&!villageLayout.isHomePhase(s?.phase)?gesture:null;
+  const heading=raised&&!pose.moving?A:pose.heading,turn=plazaGesture?Math.atan2(Math.sin(A-heading),Math.cos(A-heading))*plazaGesture.weight:0;
+  if(pose.visible)loc=lifeAvatar(m,p,slot,x,z,heading+turn,time,chosen,self,raised,transitions.get(p.id),pose.moving,reduceMotion.matches,plazaGesture);
+  if(gesture&&e.channel==='dead'&&loc)miniGesture(m,p,slot,loc,A,time,gesture);
+  if(gesture&&e.channel==='mafia'&&p.alive&&villageLayout.isHomePhase(s?.phase))miniGesture(m,p,slot,home.label,A,time,gesture);
   if(privateCue?.targetId===p.id&&s?.code===privateCue.code&&s.day===privateCue.day&&villageLayout.isHomePhase(s.phase)&&!reduceMotion.matches){
    const t=(time-privateCue.time)/1.85;if(t>=0&&t<1){const hx=p.alive?home.x:x,hz=p.alive?home.z:z,hy=p.alive?home.h+home.h*.46+.55:1.25;abilityEffect(m,privateCue,hx,hy,hz,t,A)}
   }
@@ -300,7 +359,7 @@ function createScene(canvas,labels,{preview=false,avatarPreview=false,onSelect=(
  for(const a of anchors){
   const l=labelMap.get(a.id),line=leaderMap.get(a.id),p=packed?.get(a.id)||{x:clamp(a.x,a.w/2+3,w-a.w/2-3),y:clamp(a.y,a.h+3,h-4),anchorX:a.x,anchorY:a.y};
   l.style.left=`${p.x}px`;l.style.top=`${p.y}px`;l.style.zIndex=String(a.id===trialTarget?180:Math.round(a.z*10+100));
-  if(speechNodes.size)nameplates.push({id:a.id,x:p.x,y:p.y,w:a.w,h:a.h});
+  if(speechNodes.size||emoteNodes.size)nameplates.push({id:a.id,x:p.x,y:p.y,w:a.w,h:a.h});
   if(line){
    const dx=p.anchorX-p.x,dy=p.anchorY-p.y,len=Math.hypot(dx,dy);
    line.hidden=!packed||len<10;

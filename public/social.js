@@ -5,6 +5,67 @@
  const publicPhases=new Set(['lobby','day','vote','ended']);
  const mafiaPhases=new Set(['night','nightResult']);
  const shorten=(value,max)=>{const chars=Array.from(String(value??''));return chars.length>max?chars.slice(0,max-1).join('')+'…':chars.join('')};
+ // Shared allowlist and timing. The server accepts only these IDs, not arbitrary content.
+ const EMOTE_MS=3600, EMOTE_COOLDOWN_MS=4000;
+ const EMOTES=Object.freeze({
+  wave:Object.freeze({name:'인사',icon:'👋'}),
+  clap:Object.freeze({name:'박수',icon:'👏'}),
+  dance:Object.freeze({name:'춤',icon:'💃'}),
+  laugh:Object.freeze({name:'웃음',icon:'😂'}),
+  shrug:Object.freeze({name:'어깨 으쓱',icon:'🤷'}),
+  middle:Object.freeze({name:'뻐큐',icon:'🖕'})
+ });
+ function visibleEmotes(s,now=s?.serverTime){
+  const out=new Map();
+  if(!s||!Number.isFinite(now))return out;
+  const channels=new Set(s.me?.chatChannels||['public']),players=new Map((s.players||[]).map(p=>[p.id,p]));
+  for(const e of s.emotes||[]){
+   const p=players.get(e.senderId);
+   if(!p||!Object.hasOwn(EMOTES,e.kind)||!channels.has(e.channel)||e.phase!==s.phase||e.day!==s.day||!Number.isFinite(e.sentAt)||e.sentAt>now||now-e.sentAt>=EMOTE_MS)continue;
+   if(e.channel==='public'?(p.alive!==true||!publicPhases.has(s.phase)):e.channel==='mafia'?(p.alive!==true||s.me?.alive!==true||s.phase!=='night'):e.channel==='dead'?(p.alive!==false||s.me?.alive!==false):true)continue;
+   const prev=out.get(e.senderId);if(!prev||e.sentAt>=prev.sentAt)out.set(e.senderId,e);
+  }
+  return out;
+ }
+ // All targets are avatar-local joint positions. The same gesture is animated from
+ // server time on every authorized viewer; reduced-motion uses a static hold.
+ function emotePose(kind,elapsed,reduced=false){
+  if(!Object.hasOwn(EMOTES,kind)||!Number.isFinite(elapsed)||elapsed<0||elapsed>=EMOTE_MS)return null;
+  const t=reduced?1.15:elapsed/1000,weight=reduced?1:Math.min(1,t/.34,(EMOTE_MS/1000-t)/.38);
+  const left={elbow:[-.38,.74,0],hand:[-.37,.52,.045],style:'fist'},right={elbow:[.38,.74,0],hand:[.37,.52,.045],style:'fist'};
+  let bounce=0,turn=0;
+  switch(kind){
+   case 'middle':right.elbow=[.64,.83,.27];right.hand=[.59,1.37,.49+Math.sin(t*7)*.035];right.style='middle';break;
+   case 'wave':right.elbow=[.62,.94,.14];right.hand=[.65+Math.sin(t*12)*.19,1.43,.20];right.style='open';break;
+   case 'clap':{const gap=.13+.23*(.5+.5*Math.cos(t*11));left.elbow=[-.58,.78,.19];right.elbow=[.58,.78,.19];left.hand=[-gap,1.07,.53];right.hand=[gap,1.07,.53];bounce=.018*(1+Math.sin(t*11));break}
+   case 'dance':{const a=Math.sin(t*8);left.elbow=[-.59,.83,.13];right.elbow=[.59,.83,.13];left.hand=[-.65,1.13+.36*a,.22];right.hand=[.65,1.13-.36*a,.22];left.style=right.style='open';bounce=.12*Math.abs(a);turn=.22*Math.sin(t*4);break}
+   case 'laugh':left.elbow=[-.45,.70,.21];right.elbow=[.45,.70,.21];left.hand=[-.16,.88,.48];right.hand=[.16,.88,.48];bounce=.065*Math.abs(Math.sin(t*13));turn=.07*Math.sin(t*7);break;
+   case 'shrug':left.elbow=[-.63,.78,.09];right.elbow=[.63,.78,.09];left.hand=[-.72,1.12,.31];right.hand=[.72,1.12,.31];left.style=right.style='open';bounce=.045;break;
+  }
+  return {kind,weight,bounce:bounce*weight,turn:turn*weight,left,right};
+ }
+ function createEmoteUI({button,dialog,grid,close,channelLabel,send,showWorld}){
+  let state=null,pending=false;
+  const channels={public:'전체 공개',mafia:'마피아만',dead:'사망자만'};
+  function available(){return !!state&&Object.hasOwn(channels,state.me?.chatChannel)&&!pending&&(state.me.emoteReadyAt||0)<=state.serverTime}
+  function sync(){
+   const channel=state?.me?.chatChannel;
+   button.hidden=!Object.hasOwn(channels,channel);button.disabled=!available();
+   button.title=button.disabled&&!button.hidden?'잠시 후 다시 사용할 수 있습니다.':'캐릭터 이모션';
+   if(dialog.open){if(!available())dialog.close();else channelLabel.textContent=channels[channel]}
+  }
+  for(const [kind,info] of Object.entries(EMOTES)){
+   const b=document.createElement('button');b.type='button';b.className='emote-choice';b.dataset.emote=kind;
+   const icon=document.createElement('span');icon.className='emote-icon';icon.textContent=info.icon;icon.setAttribute('aria-hidden','true');
+   const label=document.createElement('span');label.textContent=info.name;b.append(icon,label);
+   b.addEventListener('click',async()=>{if(!available())return;const channel=state.me.chatChannel,phase=state.phase,day=state.day;
+    pending=true;dialog.close();showWorld();sync();try{await send({kind,channel,phase,day})}finally{pending=false;sync()}
+   });grid.append(b);
+  }
+  button.addEventListener('click',()=>{if(available()){channelLabel.textContent=channels[state.me.chatChannel];dialog.showModal()}});
+  close.addEventListener('click',()=>dialog.close());
+  return {update(s){state=s;sync()},reset(){state=null;pending=false;sync()}};
+ }
  function memoKey(s){
   if(!s?.matchId||!s.me?.id||s.phase==='lobby')return null;
   return 'mafia-role-memos:'+JSON.stringify([s.code,s.me.id,s.matchId]);
@@ -115,6 +176,6 @@
   close.addEventListener('click',()=>dialog.close());
   return {update,reset};
  }
- const api={SPEECH_MS,MAX_NOTE,MAX_SPEECH,memoKey,createMemoStore,visibleSpeech,placeSpeech,createMemoUI};
+ const api={EMOTES,EMOTE_MS,EMOTE_COOLDOWN_MS,visibleEmotes,emotePose,createEmoteUI,SPEECH_MS,MAX_NOTE,MAX_SPEECH,memoKey,createMemoStore,visibleSpeech,placeSpeech,createMemoUI};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.MafiaSocial=api;
 })(typeof window!=='undefined'?window:null);

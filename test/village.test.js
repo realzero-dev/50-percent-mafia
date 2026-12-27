@@ -81,11 +81,20 @@ test('scene renders finite 3D geometry and anchors the night labels on houses th
  const children=[],canvas={clientWidth:800,clientHeight:220,width:0,height:0,dataset:{},getContext:()=>gl,addEventListener(){}};
  const labels={append(...nodes){children.push(...nodes)}};
  const document={hidden:false,createElement:()=>({dataset:{},style:{setProperty(k,v){this[k]=v}},offsetWidth:85,offsetHeight:28,children:[],append(...nodes){this.children.push(...nodes)},remove(){this.removed=true},addEventListener(){},setAttribute(){}})};
- const sandbox={window:{MafiaVillage:v,MafiaEffects:require('../public/effects'),MafiaAppearance:require('../public/appearance'),MafiaSocial:require('../public/social')},document,Math,Float32Array,performance:{now:()=>now*1000},matchMedia:()=>({matches:false}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
+ const sandbox={window:{MafiaVillage:v,MafiaEffects:require('../public/effects'),MafiaAppearance:require('../public/appearance'),MafiaSocial:require('../public/social')},document,Math,Float32Array,performance:{now:()=>now*1000},matchMedia:query=>({matches:query.includes('orientation: landscape')}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../public/scene.js'),'utf8'),sandbox);
  const scene=sandbox.window.MafiaScene.create(canvas,labels),p=players(11);
  const s=(phase,day,targets=[])=>view(phase,p,day,{me:{id:'p0',targets}});
  scene.update(s('day',2));now=1;frame(now*1000);
+ // Compare actual uploaded meshes: an authorized gesture changes the physical
+ // character's geometry; an injected secret gesture cannot affect a citizen.
+ const quiet=lastMesh,emote={id:'emote',senderId:'p1',kind:'middle',channel:'public',phase:'day',day:2,sentAt:200};
+ scene.update({...s('day',2),emotes:[emote]});now=1.05;frame(now*1000);
+ assert.notEqual(lastMesh,quiet,'middle finger gesture has an actual avatar mesh');
+ const badges=()=>children.filter(n=>n.className==='world-emote-badge'&&!n.removed);
+ assert.equal(badges().length,1);assert.equal(badges()[0].textContent,'🖕');assert.equal(badges()[0].style.visibility,'visible');
+ scene.update({...s('day',2),emotes:[{...emote,channel:'mafia'}]});now=1.1;frame(now*1000);
+ assert.equal(lastMesh,quiet,'unauthorized gesture never alters the visible mesh');assert.equal(badges().length,0);
  // Use real chat messages and the actual scene DOM/geometry path, not just a text helper.
  const message=(id,senderId,channel,text)=>({id,senderId,channel,day:2,sentAt:1000,text});
  const chat=[message('one','p1','public','안녕하세요'),message('secret','p2','mafia','비밀'),message('dead','p3','dead','사망 채팅')];
@@ -101,6 +110,14 @@ test('scene renders finite 3D geometry and anchors the night labels on houses th
  let buttons=children.filter(n=>n.className.startsWith('world-label'));
  assert.equal(buttons.length,11);assert(buttons.every(n=>n.dataset.location==='home'));
  assert.equal(buttons.filter(n=>n.className.includes('selectable')).length,1);
+ // A mafia-only action produces an actual private miniature on its house;
+ // the same event cannot influence a citizen's scene even when injected.
+ const nightEmote={...emote,channel:'mafia',phase:'night',sentAt:200};
+ scene.update({...s('night',2,['p1']),emotes:[nightEmote]});now=2.04;frame(now*1000);const without=lastMesh;
+ scene.update({...s('night',2,['p1']),me:{id:'p0',alive:true,targets:['p1'],chatChannels:['public','mafia'],role:'mafia'},emotes:[nightEmote]});now=2.09;frame(now*1000);
+ assert(lastMesh>without,'mafia gesture renders a 3D miniature');assert.equal(badges()[0].dataset.channel,'mafia');
+ scene.update({...s('night',2,['p1']),emotes:[nightEmote]});now=2.14;frame(now*1000);
+ assert.equal(lastMesh,without,'permission removal clears the miniature');assert.equal(badges().length,0);
  // Private channels use the same real projection, and permission changes remove existing nodes.
  scene.update({...s('night',2,['p1']),me:{id:'p0',alive:true,targets:['p1'],chatChannels:['public','mafia'],role:'mafia'},chat});now=2.2;frame(now*1000);
  assert.equal(visibleSpeech().length,1);assert.equal(visibleSpeech()[0].dataset.channel,'mafia');
