@@ -44,34 +44,61 @@
   }
   return {kind,weight,bounce:bounce*weight,turn:turn*weight,left,right};
  }
- function createEmoteUI({button,dialog,grid,close,channelLabel,send,showWorld}){
-  let state=null,pending=false;
+ // A selected opponent determines the 3D body's forward direction; absent or
+ // no longer present targets use the camera-facing version of the gesture.
+ function emoteHeading(from,to,fallback=0){
+  if(!Array.isArray(from)||!Array.isArray(to)||from.length<2||to.length<2||![...from.slice(0,2),...to.slice(0,2)].every(Number.isFinite))return fallback;
+  const dx=to[0]-from[0],dz=to[1]-from[1];return Math.hypot(dx,dz)>.01?Math.atan2(dx,dz):fallback;
+ }
+ function createEmoteUI({button,dialog,grid,close,channelLabel,targetPicker,targetGrid,targetBack,send,showWorld}){
+  let state=null,pending=false,selecting=false,targetKey='',stageKey='';
   const channels={public:'전체 공개',mafia:'마피아만',dead:'사망자만'};
   function available(){return !!state&&Object.hasOwn(channels,state.me?.chatChannel)&&!pending&&(state.me.emoteReadyAt||0)<=state.serverTime}
+  function choices(){
+   const ids=new Set(state?.me?.emoteTargets||[]);
+   return (state?.players||[]).filter(p=>ids.has(p.id)&&p.id!==state?.me?.id);
+  }
+  async function submit(kind,targetId=null){
+   if(!available()||(targetId!==null&&(kind!=='middle'||!choices().some(p=>p.id===targetId))))return;
+   const {phase,day}=state,channel=state.me.chatChannel;
+   pending=true;selecting=false;dialog.close();showWorld();sync();
+   try{await send({kind,channel,phase,day,targetId})}finally{pending=false;sync()}
+  }
+  function fillTargets(){
+   const targets=choices(),key=JSON.stringify(targets.map(p=>[p.id,p.name]));
+   if(key===targetKey)return;
+   targetKey=key;
+   const targetButton=(id,name)=>{
+    const b=document.createElement('button');b.type='button';b.className='emote-target';b.dataset.target=id??'';b.textContent=name;b.title=name;
+    b.addEventListener('click',()=>{if(selecting)return submit('middle',id)});return b;
+   };
+   targetGrid.replaceChildren(...targets.map(p=>targetButton(p.id,p.name)),targetButton(null,'대상 없이'));
+  }
   function sync(){
    const channel=state?.me?.chatChannel,allowed=available(),hasChannel=Object.hasOwn(channels,channel);
-   // Keep the entry point in the dock in every phase; show the reason inside
-   // the menu instead of silently removing the button.
-   button.hidden=!state;button.disabled=!state||pending;
-   button.dataset.available=String(allowed);
-   button.title='캐릭터 이모션';
+   const nextStage=JSON.stringify([state?.code,state?.matchId,state?.phase,state?.day,channel]);
+   if(nextStage!==stageKey||!allowed){selecting=false;stageKey=nextStage;}
+   button.hidden=!state;button.disabled=!state||pending;button.dataset.available=String(allowed);button.title='캐릭터 이모션';
    if(!state&&dialog.open)dialog.close();
    const remain=Math.max(0,Math.ceil(((state?.me?.emoteReadyAt||0)-(state?.serverTime||0))/1000));
    const hint=!hasChannel?'현재 단계에서는 이모션을 사용할 수 없습니다.':pending?'이모션을 전송하는 중입니다.':remain>0?channels[channel]+' · '+remain+'초 후 다시 사용':channels[channel];
    if(channelLabel.textContent!==hint)channelLabel.textContent=hint;
+   grid.hidden=selecting;targetPicker.hidden=!selecting;
+   if(selecting)fillTargets();
    for(const choice of grid.children)choice.disabled=!allowed;
+   for(const choice of targetGrid.children)choice.disabled=!allowed;
   }
   for(const [kind,info] of Object.entries(EMOTES)){
    const b=document.createElement('button');b.type='button';b.className='emote-choice';b.dataset.emote=kind;
    const icon=document.createElement('span');icon.className='emote-icon';icon.textContent=info.icon;icon.setAttribute('aria-hidden','true');
    const label=document.createElement('span');label.textContent=info.name;b.append(icon,label);
-   b.addEventListener('click',async()=>{if(!available())return;const channel=state.me.chatChannel,phase=state.phase,day=state.day;
-    pending=true;dialog.close();showWorld();sync();try{await send({kind,channel,phase,day})}finally{pending=false;sync()}
-   });grid.append(b);
+   b.addEventListener('click',()=>{if(!available())return;if(kind==='middle'){selecting=true;sync();return;}return submit(kind)});
+   grid.append(b);
   }
-  button.addEventListener('click',()=>{if(state&&!pending&&!dialog.open){sync();dialog.showModal()}});
-  close.addEventListener('click',()=>dialog.close());
-  return {update(s){state=s;sync()},reset(){state=null;pending=false;sync()}};
+  button.addEventListener('click',()=>{if(state&&!pending&&!dialog.open){selecting=false;sync();dialog.showModal()}});
+  close.addEventListener('click',()=>{selecting=false;dialog.close();sync()});
+  targetBack.addEventListener('click',()=>{selecting=false;sync()});
+  return {update(s){state=s;sync()},reset(){state=null;pending=false;selecting=false;sync()}};
  }
  function memoKey(s){
   if(!s?.matchId||!s.me?.id||s.phase==='lobby')return null;
@@ -183,6 +210,6 @@
   close.addEventListener('click',()=>dialog.close());
   return {update,reset};
  }
- const api={EMOTES,EMOTE_MS,EMOTE_COOLDOWN_MS,visibleEmotes,emotePose,createEmoteUI,SPEECH_MS,MAX_NOTE,MAX_SPEECH,memoKey,createMemoStore,visibleSpeech,placeSpeech,createMemoUI};
+ const api={EMOTES,EMOTE_MS,EMOTE_COOLDOWN_MS,visibleEmotes,emotePose,emoteHeading,createEmoteUI,SPEECH_MS,MAX_NOTE,MAX_SPEECH,memoKey,createMemoStore,visibleSpeech,placeSpeech,createMemoUI};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.MafiaSocial=api;
 })(typeof window!=='undefined'?window:null);

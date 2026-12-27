@@ -1158,11 +1158,13 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
  .emote-grid{gap:6px}.emote-grid .emote-choice{min-height:55px;font-size:11px}.emote-icon{font-size:23px}
 }
 
-#game .world-emote-badge{display:none}
-@media(orientation:landscape) and (max-height:620px){
- #game .world-emote-badge{display:grid;place-items:center;position:absolute;pointer-events:none;z-index:196;transform:translate(-50%,-100%);width:27px;height:27px;background:#fff0cf;border:1px solid #ddc58e;border-radius:50%;font:19px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;box-shadow:0 2px 6px #0007}
- #game .world-emote-badge[data-channel="mafia"]{background:#f1c3bb;border-color:#ae655a}
- #game .world-emote-badge[data-channel="dead"]{background:#c5d0d6;border-color:#8397a7}
-}
-
 @media(orientation:landscape) and (max-width:670px){#game .mobile-dock{gap:2px}#game .mobile-dock button{min-width:36px;padding-inline:3px}#game .mobile-dock .emote-open{min-width:40px}}
+
+/* Directional gesture target picker; no emote badges above characters. */
+#emoteGrid[hidden],#emoteTargetPicker[hidden]{display:none!important}
+.emote-target-heading{display:flex;justify-content:space-between;align-items:center;gap:7px;margin-bottom:7px;color:#f4e5c4;font-size:13px}
+.emote-targets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.emote-targets .emote-target{min-width:0;min-height:39px;padding:5px 7px;white-space:normal;overflow-wrap:anywhere;line-height:1.15;border:1px solid #858366;background:#1e3228;color:#f3e9d3;border-radius:8px;font-size:13px}
+.emote-targets .emote-target:hover,.emote-targets .emote-target:focus-visible{background:#3c5140;border-color:#e4c887}
+.emote-targets .emote-target[data-target=""]{border-style:dashed;color:#d5c6a8}
+@media(orientation:landscape) and (max-height:620px){.emote-targets{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.emote-targets .emote-target{font-size:11px;min-height:34px}.emote-target-heading{margin-bottom:5px}}

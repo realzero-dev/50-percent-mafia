@@ -530,6 +530,6 @@ $('reconnectBtn').onclick=()=>{clearTimeout(retryTimer);initialize()};
 try{world=window.MafiaScene?.create($('worldCanvas'),$('worldLabels'),{onSelect:selectTarget,fallback:$('worldFallback')});window.MafiaScene?.create($('previewCanvas'),null,{preview:true})}catch(e){console.warn('광장 초기화 실패',e);$('worldFallback').hidden=false}
 chatUI=window.MafiaChat.create({action,openPanel:mobilePanel});
 let memoStorage;try{memoStorage=sessionStorage}catch{}
-emoteUI=window.MafiaSocial.createEmoteUI({button:$('emoteOpen'),dialog:$('emoteDialog'),grid:$('emoteGrid'),close:$('emoteClose'),channelLabel:$('emoteChannel'),send:data=>action('emote',data),showWorld:()=>mobilePanel('world')});
+emoteUI=window.MafiaSocial.createEmoteUI({button:$('emoteOpen'),dialog:$('emoteDialog'),grid:$('emoteGrid'),close:$('emoteClose'),channelLabel:$('emoteChannel'),targetPicker:$('emoteTargetPicker'),targetGrid:$('emoteTargets'),targetBack:$('emoteTargetBack'),send:data=>action('emote',data),showWorld:()=>mobilePanel('world')});
 memoUI=window.MafiaSocial.createMemoUI({button:$('memoOpen'),dialog:$('roleMemoDialog'),grid:$('memoGrid'),close:$('memoClose'),rolesFor:()=>roles,storage:memoStorage});
 initialize();
