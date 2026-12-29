@@ -82,7 +82,7 @@ test('scene renders finite 3D geometry and anchors the night labels on houses th
  const labels={append(...nodes){children.push(...nodes)}};
  const document={hidden:false,createElement:()=>({dataset:{},style:{setProperty(k,v){this[k]=v}},offsetWidth:85,offsetHeight:28,children:[],append(...nodes){this.children.push(...nodes)},remove(){this.removed=true},addEventListener(){},setAttribute(){}})};
  const headings=[],realSocial=require('../public/social');
- const sandbox={window:{MafiaVillage:v,MafiaEffects:require('../public/effects'),MafiaAppearance:require('../public/appearance'),MafiaSocial:{...realSocial,emoteHeading(from,to,fallback){if(to)headings.push({from,to});return realSocial.emoteHeading(from,to,fallback)}}},document,Math,Float32Array,performance:{now:()=>now*1000},matchMedia:query=>({matches:query.includes('orientation: landscape')}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
+ const sandbox={window:{MafiaModels:require('../tools/load-models.cjs'),MafiaVillage:v,MafiaEffects:require('../public/effects'),MafiaAppearance:require('../public/appearance'),MafiaSocial:{...realSocial,emoteHeading(from,to,fallback){if(to)headings.push({from,to});return realSocial.emoteHeading(from,to,fallback)}}},document,Math,Float32Array,performance:{now:()=>now*1000},matchMedia:query=>({matches:query.includes('orientation: landscape')}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../public/scene.js'),'utf8'),sandbox);
  const scene=sandbox.window.MafiaScene.create(canvas,labels),p=players(11);
  const s=(phase,day,targets=[])=>view(phase,p,day,{me:{id:'p0',targets}});
@@ -193,15 +193,24 @@ test('six full tribute avatars render distinct finite 3D meshes with bounded geo
  bufferData(target,data,usage){if(usage===3)last=data}};
  for(const method of ['attachShader','linkProgram','useProgram','enable','bindBuffer','shaderSource','compileShader','enableVertexAttribArray','vertexAttribPointer','drawArrays','viewport','clearColor','clear','uniformMatrix4fv','uniform1f'])gl[method]=()=>{};
  const canvas={clientWidth:320,clientHeight:240,width:0,height:0,dataset:{},getContext:()=>gl,addEventListener(){}};
- const sandbox={window:{MafiaVillage:v,MafiaEffects:require('../public/effects'),MafiaAppearance:appearance,MafiaSocial:require('../public/social')},document:{hidden:false},Math,Float32Array,performance:{now:()=>0},matchMedia:()=>({matches:false}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
+ const sandbox={window:{MafiaModels:require('../tools/load-models.cjs'),MafiaVillage:v,MafiaEffects:require('../public/effects'),MafiaAppearance:appearance,MafiaSocial:require('../public/social')},document:{hidden:false},Math,Float32Array,performance:{now:()=>0},matchMedia:()=>({matches:false}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../public/scene.js'),'utf8'),sandbox);
  const scene=sandbox.window.MafiaScene.create(canvas,null,{avatarPreview:true}),hashes=new Set();let t=1000;
  for(const theme of appearance.themes){
   scene.setAppearance(appearance.preset(theme.id));frame(t+=100);
-  assert(last.length>1000&&last.length<450000,'wardrobe mesh must stay under 15,000 triangles');
+  assert(last.length>1000&&last.length<1000000,'wardrobe mesh must stay under 33,334 triangles');
   assert(last.every(Number.isFinite));assert(last.length%30===0);
   hashes.add(crypto.createHash('sha256').update(Buffer.from(last.buffer)).digest('hex'));
   const length=last.length;frame(t+=100);assert.equal(last.length,length);
  }
  assert.equal(hashes.size,6);
 });
+
+ test('imported Blender assets have separate mobile and wardrobe detail levels and pose hands',()=>{
+  const m=require('../tools/load-models.cjs'),a=require('../public/appearance');
+  for(const t of a.themes){const lo=m.info(t.id,'lo'),hi=m.info(t.id,'hi');assert(lo>3000&&lo<8000,t.id+' mobile budget');assert(hi>lo*2&&hi<32000,t.id+' wardrobe budget');}
+  for(const t of ['basic_vest','basic_coat','basic_cape','basic_explorer'])assert(m.info(t,'lo')<6000&&m.info(t,'hi')>m.info(t,'lo'));
+  for(const t of ['pose_open','pose_middle'])assert(m.info(t,'lo')>100);
+  const out=[],look=a.preset('sky');m.append(out,look,{detail:.72});assert(out.length>1000&&out.every(Number.isFinite));
+  const posed=[];m.append(posed,look,{detail:.72,gesture:require('../public/social').emotePose('middle',1150,true)});assert(posed.length!==out.length&&posed.every(Number.isFinite));
+ });
