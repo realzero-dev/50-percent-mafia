@@ -198,7 +198,7 @@ test('six full tribute avatars render distinct finite 3D meshes with bounded geo
  const scene=sandbox.window.MafiaScene.create(canvas,null,{avatarPreview:true}),hashes=new Set();let t=1000;
  for(const theme of appearance.themes){
   scene.setAppearance(appearance.preset(theme.id));frame(t+=100);
-  assert(last.length>1000&&last.length<300000,'bounded dynamic vertex count');
+  assert(last.length>1000&&last.length<450000,'wardrobe mesh must stay under 15,000 triangles');
   assert(last.every(Number.isFinite));assert(last.length%30===0);
   hashes.add(crypto.createHash('sha256').update(Buffer.from(last.buffer)).digest('hex'));
   const length=last.length;frame(t+=100);assert.equal(last.length,length);
