@@ -46,6 +46,19 @@ def catmull(p,steps):
    t=k/steps;out.append(tuple(.5*(2*v+(-a[j]+c[j])*t+(2*a[j]-5*v+4*c[j]-d[j])*t*t+(-a[j]+3*v-3*c[j]+d[j])*t*t*t) for j,v in enumerate(b)))
  out.append(p[-1]);return out
 def surface(name,grid,h,tag='fixed',close=True,cap=True,group=None,materials=None,bands=None):
+ # Stripe sections are separate continuous ring patches. A collapse LOD on
+ # one multicolour mesh otherwise shreds the horizontal material boundary.
+ if bands and materials and len(set(bands))>1:
+  start=0
+  for end in range(1,len(bands)+1):
+   if end==len(bands) or bands[end]!=bands[start]:
+    color,material_tag=materials[bands[start]]
+    surface(name+' fabric band '+str(start),grid[start:end+1],color,material_tag,close,False,group)
+    start=end
+  if cap and close:
+   for label,row in [('start',grid[0]),('end',grid[-1])]:
+    make(name+' cap '+label,row,[tuple(range(len(row)))],h,tag,group=group)
+  return
  n=len(grid[0]);v=[p for row in grid for p in row];f=[];idx=[]
  for i in range(len(grid)-1):
   for j in range(n if close else n-1):
@@ -53,21 +66,25 @@ def surface(name,grid,h,tag='fixed',close=True,cap=True,group=None,materials=Non
  if close and cap:
   f.append(tuple(reversed(range(n))));f.append(tuple((len(grid)-1)*n+i for i in range(n)));idx.extend([0,0])
  return make(name,v,f,h,tag,group=group,materials=materials,indices=idx)
-def loft(name,sections,h,tag='fixed',n=32,steps=3,arc=(0,2*pi),group=None,bandcolors=None,exp=1.0):
+def loft(name,sections,h,tag='fixed',n=32,steps=3,arc=(0,2*pi),group=None,bandcolors=None,exp=1.0,drape=0):
  # sections: z, x half-width, depth half-width, y center, x center
  sec=catmull(sections,steps);closed=arc[1]-arc[0]>2*pi-.01;grid=[]
  for z,rx,ry,cy,cx in sec:
   row=[]
   for i in range(n if closed else n+1):
    a=arc[0]+(arc[1]-arc[0])*i/n
-   row.append((cx+max(.001,rx)*math.copysign(abs(sin(a))**exp,sin(a)),cy-max(.001,ry)*math.copysign(abs(cos(a))**exp,cos(a)),z))
+   # Individual garment folds are shallow, irregular fabric waves which
+   # follow the cut rather than floating on the surface as extra ornaments.
+   t=(z-sec[0][0])/max(.001,sec[-1][0]-sec[0][0])
+   fold=drape*(.56*sin(5*a+1.6*t)+.30*sin(8*a-2.1*t)+.45*sin(2*a+2.9*t))*sin(pi*min(1,max(0,t)))**.65 if drape else 0
+   row.append((cx+(max(.001,rx)+fold)*math.copysign(abs(sin(a))**exp,sin(a)),cy-(max(.001,ry)+fold)*math.copysign(abs(cos(a))**exp,cos(a)),z))
   grid.append(row)
  bands=None;materials=None
  if bandcolors:
   materials=[(h,tag)]+[(c,'fixed') for _,_,c in bandcolors]
   bands=[next((j+1 for j,(a,b,c) in enumerate(bandcolors) if a<=(p[0]+q[0])/2<b),0) for p,q in zip(sec,sec[1:])]
  return surface(name,grid,h,tag,closed,closed,group,materials,bands)
-def sweep(name,points,h,tag='fixed',n=22,steps=4,group=None,axis=(0,-1,0),bands=None):
+def sweep(name,points,h,tag='fixed',n=22,steps=4,group=None,axis=(0,-1,0),bands=None,drape=0):
  # sculpted cross sections along a curve, each with independent width/depth.
  p=catmull(points,steps);grid=[];axis=Vector(axis)
  for i,(x,y,z,w,d) in enumerate(p):
@@ -77,7 +94,9 @@ def sweep(name,points,h,tag='fixed',n=22,steps=4,group=None,axis=(0,-1,0),bands=
   front.normalize();side=t.cross(front).normalized()
   row=[]
   for j in range(n):
-   a=j*2*pi/n;v=Vector((x,y,z))+side*(cos(a)*max(.002,w))+front*(sin(a)*max(.002,d));row.append(tuple(v))
+   a=j*2*pi/n;t=i/max(1,len(p)-1)
+   fold=drape*(.73*sin(a*4+t*7)+.38*sin(a*7-t*10)+.50*sin(t*20+a*2))*sin(pi*t) if drape else 0
+   v=Vector((x,y,z))+side*(cos(a)*(max(.002,w)+fold))+front*(sin(a)*(max(.002,d)+fold));row.append(tuple(v))
   grid.append(row)
  mats=None;inds=None
  if bands:
@@ -117,14 +136,19 @@ def star(name,x,y,z,r,col,group=None):
  faces=[tuple(range(10)),tuple(reversed(range(10,20)))]+[(i,(i+1)%10,(i+1)%10+10,i+10) for i in range(10)]
  ob=make(name,verts,faces,col,group=group);mod=ob.modifiers.new('Rounded star edges','BEVEL');mod.width=.018;mod.segments=3
  mod=ob.modifiers.new('Weighted normals','WEIGHTED_NORMAL');return ob
-def coat(name,p,col,tag='fixed',short=False):
+def coat(name,p,col,tag='fixed',short=False,front_panel=None):
  low=.58 if short else .37
  # Flaring, curved outer coat, fully sculpted shell. Opening .32 on either side
  # of the front; the lining is separate and the rounded lapel follows the edge.
- sec=[(low,.275,.196,.012,0),(low+.035,.365,.245,.014,0),(low+.12,.35,.243,.010,0),(.82,.302,.21,0,0),(1.02,.285,.19,-.006,0),(1.15,.205,.15,0,0),(1.20,.15,.12,.018,0)]
- loft(name,sec,col,tag,n=36,steps=3,arc=(.38,2*pi-.38))
+ # Every part of the outer garment is outside the inner shirt, including
+ # the back. Face colours follow this one cut rather than intersecting panels.
+ sec=[(low,.295,.225,.012,0),(low+.035,.365,.265,.014,0),(low+.12,.358,.267,.010,0),(.82,.332,.258,0,0),(1.02,.31,.231,-.006,0),(1.15,.242,.179,0,0),(1.20,.151,.129,.018,0)]
+ if front_panel:
+  arcs=[(.38,.52,col),(.52,1.10,front_panel),(1.10,2*pi-1.10,col),(2*pi-1.10,2*pi-.52,front_panel),(2*pi-.52,2*pi-.38,col)]
+  for a,b,color in arcs:loft(name+' continuous panel',sec,color,tag,n=max(6,round((b-a)*10)),steps=4,arc=(a,b),drape=.009)
+ else:loft(name,sec,col,tag,n=44,steps=4,arc=(.38,2*pi-.38),drape=.009)
  for side in [-1,1]:
-  sweep(name+' turned edge',[(side*.118,-.202,low+.022,.040,.033),(side*.13,-.236,low+.10,.042,.036),(side*.103,-.218,.80,.035,.030),(side*.108,-.187,1.02,.038,.034),(side*.168,-.143,1.18,.075,.043),(side*.234,-.067,1.18,.068,.034)],col,tag)
+  sweep(name+' turned edge',[(side*.118,-.202,low+.022,.040,.033),(side*.139,-.241,low+.10,.034,.027),(side*.125,-.24,.80,.035,.030),(side*.12,-.212,1.02,.038,.034),(side*.168,-.143,1.18,.075,.043),(side*.234,-.067,1.18,.068,.034)],col,tag)
   # rolled collar bending back around shoulder
   sweep(name+' collar',[(side*.093,-.167,1.036,.018,.025),(side*.139,-.176,1.12,.054,.036),(side*.235,-.126,1.20,.072,.035),(side*.24,.019,1.245,.054,.038),(side*.16,.125,1.20,.033,.026)],col,tag)
 def hood(p,rabbit=False):
@@ -138,7 +162,7 @@ def hood(p,rabbit=False):
    a=2*pi*i/n;u=sin(a);v=cos(a)
    xx=.572*r*u*(1+.07*max(0,-v));zz=cz+.565*r*v-.035*r*max(0,-v)**2
    yy=front+.025*v+.065*(u*u)*r
-   row.append((xx,yy,zz));inrow.append((xx*.923,yy+.025,cz+(zz-cz)*.923))
+   row.append((xx,yy,zz));inrow.append((xx*.923,yy+.025*cos(phi),cz+(zz-cz)*.923))
   grid.append(row);inner.append(inrow)
  surface('hood exterior',grid,p['main'],cap=False);surface('hood lining',inner,'49374f' if rabbit else '414e2c',cap=False)
  # rolled, naturally shaded edge continuous with rim
@@ -146,6 +170,13 @@ def hood(p,rabbit=False):
  # explicitly connect ends with matching rings
  bridge=[grid[0],[(v[0]*.975,v[1]-.012,cz+(v[2]-cz)*.975) for v in grid[0]],[(v[0]*.944,v[1]-.008,cz+(v[2]-cz)*.944) for v in grid[0]],inner[0]]
  surface('rolled hood opening',bridge,p['main'],close=True,cap=False)
+ # A low-profile central seam joins the hood's fabric panels. Stop before
+ # the rolled opening and follow the rear surface, including the crown.
+ pts=[]
+ for j in range(9):
+  phi=1.35+(pi-1.35)*j/8;r=sin(phi)
+  pts.append((0,-.082-.50*cos(phi)+.025+.005,cz+.565*r+.004))
+ seam('hood central stitched seam',pts,.0045,'675077' if rabbit else '5e703d')
 def head(p,theme):
  # A wide cheek, softly turned chin, continuous facial topography.
  loft('sculpted head',[(1.24,.065,.08,-.012,0),(1.27,.209,.166,-.033,0),(1.32,.314,.244,-.041,0),(1.42,.379,.304,-.047,0),(1.55,.393,.326,-.041,0),(1.70,.374,.305,-.017,0),(1.84,.306,.248,.012,0),(1.93,.186,.155,.018,0),(1.97,.016,.02,.018,0)],p['skin'],'skin',n=48,steps=4,exp=.91)
@@ -165,6 +196,35 @@ def head(p,theme):
 def hair(p,theme):
  hi=p['hair_hi'];dark=p['hair'];is_hood=theme in ['forest','rabbit']
  ell('hair crown',0,.052 if theme in ['sky','fin'] else .024,1.785 if theme in ['sky','fin'] else 1.816,.405 if theme in ['sky','fin'] else .428,.305 if theme in ['sky','fin'] else .329,.215 if theme in ['sky','fin'] else .284,dark,n=40)
+ # Sculpted continuous scalp coverage following the actual head rather
+ # than disconnected locks. The hairline dips over the entire occiput.
+ # Front fringe is unchanged; the back and temple layer closes exposed skin.
+ sections=catmull([(1.24,.065,.08,-.012,0),(1.27,.209,.166,-.033,0),(1.32,.314,.244,-.041,0),(1.42,.379,.304,-.047,0),(1.55,.393,.326,-.041,0),(1.70,.374,.305,-.017,0),(1.84,.306,.248,.012,0),(1.93,.186,.155,.018,0),(1.97,.016,.02,.018,0),(2.035,.003,.003,.028,0)],5)
+ grid=[]
+ for j in range(23):
+  t=j/22;row=[]
+  for k in range(56):
+   a=2*pi*k/56;rear=(1-cos(a))/2
+   hairline=1.70-.406*rear-.055*sin(a)**2
+   z=hairline+(2.035-hairline)*t
+   lo,up=next(((u,v) for u,v in zip(sections,sections[1:]) if u[0]<=z<=v[0]),(sections[-2],sections[-1]))
+   q=max(0,min(1,(z-lo[0])/max(.0001,up[0]-lo[0])));rx,ry,cy=[lo[i]+(up[i]-lo[i])*q for i in [1,2,3]]
+   envelope=sin(pi*t)**.7
+   # A few longitudinal sculpted waves in the rear hair, not skin-coloured gaps.
+   extra=(.033+.014*sin(a*9+t*3)*rear+.010*sin(a*5-t*3))*envelope+.018*(1-t)
+   if is_hood:extra*=.62
+   row.append(((rx+extra)*sin(a),cy-(ry+extra)*cos(a),z))
+  grid.append(row)
+ surface('continuous back hair shell',grid,dark)
+ # Add overlapping tapered locks flowing toward the nape. Their roots are
+ # buried in the continuous shell; visible tips produce a natural silhouette.
+ if not is_hood:
+  for i in range(5):
+   x=(i-2)*.118;off=abs(i-2)*.015
+   if theme=='sky':
+    sweep('back flowing central lock',[(x*.4,.19,1.93,.08,.061),(x*.8,.323-off,1.72,.10,.073),(x,.345-off,1.49,.105,.068),(x*1.04,.32,1.25,.098,.07),(x*1.13,.275,1.03-off,.073,.048),(x*1.1,.252,.84+off*3,.007,.009)],hi if i%2 else dark,n=18,steps=4)
+   else:
+    sweep('layered nape lock',[(x*.5,.20,1.94,.045,.042),(x*.72,.303-off,1.78,.102,.064),(x,.344-off,1.62,.102,.065),(x*1.10,.292-off,1.44,.071,.047),(x*1.16,.225-off,1.335+off,.004,.006)],hi if i%2 else dark,n=18,steps=4)
  # feathered side locks originating behind the crown, offset and organically tipped
  if not is_hood:
   for side in [-1,1]:
@@ -284,10 +344,13 @@ def footwear(p,theme,side):
  low=.36 if theme=='fin' else .18
  # asymmetric cloth silhouette made from a shaped trouser leg rather than a
  # cylinder. Small gather above foot; smooth outer thigh wall.
- loft('tailored trouser leg',[(low,.129,.13,.012,x),(low+.038,.15,.151,.007,x),(low+.105,.15,.149,.002,x),(.43,.143,.146,-.006,x),(.55,.154,.156,-.010,side*.143),(.635,.153,.151,-.005,side*.135)],p['pants'],n=32,steps=4,group=group)
+ loft('tailored trouser leg',[(low,.129,.13,.012,x),(low+.038,.15,.151,.007,x),(low+.105,.15,.149,.002,x),(.43,.143,.146,-.006,x),(.55,.154,.156,-.010,side*.143),(.635,.153,.151,-.005,side*.135)],p['pants'],n=32,steps=4,group=group,drape=.007)
  if theme in ['sky','forest','fin','rabbit']:
   cuff={'sky':'8da8ae','forest':'77884c','fin':'44403d','rabbit':'3f3d3a'}[theme]
-  loft('folded trouser cuff',[(low+.016,.139,.142,.012,x),(low+.025,.154,.154,.01,x),(low+.074,.152,.154,.006,x),(low+.091,.144,.145,.005,x)],cuff,n=32,group=group)
+  loft('folded trouser cuff',[(low+.016,.153,.157,.012,x),(low+.025,.17,.172,.01,x),(low+.074,.168,.17,.006,x),(low+.091,.159,.162,.005,x)],cuff,n=32,group=group)
+ # Curved outside seam and subtle knee gather integrated with trouser cut.
+ edge=side*(.157+.142)
+ seam('trouser side topstitch',[(edge,-.001,low+.103),(edge+side*.005,-.018,.40),(edge-side*.004,-.014,.52),(side*.270,-.012,.615)],.005,'587889' if theme=='sky' else '66604d' if theme in ['forest','amber'] else '4b4742',group)
  if theme=='sky' and side>0:
   rounded('cargo pocket',x+.066,-.142,.43,.179,.155,.045,.025,'5e8294',curve=.014,group=group,angle=-.07)
   rounded('cargo flap',x+.065,-.192,.51,.179,.057,.025,.019,'7394a1',curve=.009,group=group,angle=-.07)
@@ -304,7 +367,7 @@ def sleeve(p,theme,side,outfit=None):
  if theme=='forest':bands=[(.71,.86,p['trim'])]
  if theme=='fin':bands=[(.77,.86,p['trim'])]
  if theme=='amber':bands=[(.83,.93,p['main'])]
- sweep('shaped sleeve',pts,sleevecol,tag,n=32,steps=5,group=group,bands=bands)
+ sweep('shaped sleeve',pts,sleevecol,tag,n=32,steps=6,group=group,bands=bands,drape=.006)
  # A distinct rolled cuff, thick enough to cast an actual occlusion seam.
  cuff=p['shirt'] if theme=='sky' else p['main'] if theme in ['forest','amber'] else p['trim']
  if theme=='basic':cuff=p['trim']
@@ -332,15 +395,18 @@ def body(p,theme,outfit=None):
  sec=[(.53,.269,.197,.009,0),(.59,.312,.228,.01,0),(.72,.306,.225,.014,0),(.88,.285,.207,.01,0),(1.035,.268,.18,.014,0),(1.143,.211,.147,.014,0),(1.192,.113,.108,.013,0)]
  bands=[(.83,.875,trim),(.954,1.003,trim),(1.07,1.115,trim)] if theme=='sky' else None
  if theme=='sky':sec=[(.63,.229,.169,.01,0),(.72,.284,.201,.011,0)]+sec[3:]
- loft('fitted knit torso',sec,p['shirt'],tag,n=40,steps=4,bandcolors=bands)
+ loft('fitted knit torso',sec,p['shirt'],tag,n=40,steps=4,bandcolors=bands,drape=.006 if theme=='sky' else .009)
  loft('neck',[(1.151,.111,.111,0,0),(1.197,.113,.112,0,0),(1.257,.108,.106,0,0),(1.294,.10,.092,0,0)],p['skin'],'skin',n=28)
  loft('crew neckline',[(1.132,.166,.134,-.007,0),(1.153,.162,.132,-.007,0),(1.19,.132,.116,.002,0)],p['shirt'] if theme not in ['sky','basic'] else trim,tag if theme=='star' else 'fixed',n=32)
  if theme=='sky':
   loft('denim waist and hips',[(.505,.249,.178,.012,0),(.548,.286,.196,.011,0),(.637,.298,.215,.002,0),(.73,.300,.221,-.012,0)],main,n=40)
   # bib and bib patch curve around torso and have explicitly stitched pocket seams
   rounded('overall bib',0,-.191,.858,.45,.32,.064,.072,main,curve=.045)
-  rounded('bib stitched pocket',0,-.246,.851,.222,.154,.033,.053,'5a8498',curve=.012)
+  rounded('bib stitched pocket',0,-.246,.851,.235,.165,.026,.055,'537b90',curve=.012)
   seam('top bib seam',[(-.113,-.271,.925),(0,-.28,.925),(.113,-.271,.925)],.006,'7598a8')
+  seam('bib pocket twin stitched border',[(-.101,-.274,.899),(-.101,-.275,.846),(-.076,-.280,.795),(0,-.284,.781),(.076,-.280,.795),(.101,-.275,.846),(.101,-.274,.899)],.0045,'86a2a5')
+  for side in [-1,1]:
+   seam('bib edge topstitch',[(side*.201,-.234,.976),(side*.211,-.239,.886),(side*.199,-.249,.79),(side*.151,-.252,.72)],.0045,'7795a1')
   seam('denim fly',[(0,-.209,.55),(.025,-.226,.61),(.023,-.238,.69)],.007,'42677f')
   seam('waist seam',[(-.267,-.14,.722),(-.165,-.22,.719),(0,-.24,.717),(.165,-.22,.719),(.267,-.14,.722)],.009,'385d71')
   for side in [-1,1]:
@@ -348,15 +414,19 @@ def body(p,theme,outfit=None):
    rounded('brass suspender buckle',side*.164,-.224,1.044,.082,.061,.015,.013,'a98a5c',curve=.001)
    rounded('buckle inset',side*.164,-.241,1.044,.049,.035,.008,.007,'4d7081',curve=.001)
    ell('bib brass button',side*.168,-.252,.963,.022,.014,.022,'d9b16a',n=16)
+   sweep('rear denim suspender',[(side*.167,.021,1.205,.043,.021),(side*.187,.145,1.108,.041,.023),(side*.189,.194,.96,.041,.021),(side*.156,.224,.80,.043,.021),(side*.128,.23,.727,.04,.020)],main,n=18)
+   seam('denim rear pocket seam',[(side*.203,.199,.649),(side*.19,.219,.57),(side*.13,.226,.535),(side*.069,.219,.57),(side*.058,.22,.647)],.005,'7493a0')
+  seam('rear denim waistband',[(-.265,.115,.722),(-.17,.194,.723),(0,.225,.72),(.17,.194,.723),(.265,.115,.722)],.007,'466d82')
  elif theme=='star':
   coat('long ochre coat',p,main)
   rounded('dark belt',0,-.211,.574,.252,.062,.026,.012,'443b2e',curve=.018)
   rounded('silver buckle',0,-.239,.574,.102,.06,.018,.012,'b7aca0',curve=.001)
   rounded('dark buckle inset',0,-.259,.574,.066,.030,.008,.006,'43382b',curve=.001)
   for side in [-1,1]:
-   rounded('coat pocket',side*.216,-.214,.617,.164,.173,.065,.037,'db842d',curve=.018,angle=side*-.10)
-   rounded('coat pocket flap',side*.215,-.267,.681,.166,.071,.025,.022,'e89a34',curve=.006,angle=side*-.1)
+   rounded('coat pocket',side*.216,-.214,.617,.164,.173,.037,.037,'e4a02d',curve=.018,angle=side*-.10)
+   rounded('coat pocket flap',side*.215,-.267,.681,.166,.071,.021,.022,'e9b23b',curve=.006,angle=side*-.1)
    ell('coat pocket button',side*.214,-.294,.679,.02,.014,.02,'e8b754',n=16)
+   seam('coat pocket topstitch',[(side*.216-.063,-.252,.661),(side*.216-.07,-.262,.576),(side*.216,-.265,.538),(side*.216+.07,-.262,.576),(side*.216+.063,-.252,.661)],.005,'b97b2a')
   for z in [.795,.87,.943]:ell('coat brass buttons',.15,-.246,z,.018,.012,.018,'d7a448',n=16)
   rounded('diamond pin',.175,-.231,1.023,.072,.072,.014,.009,'cdac62',curve=.001,angle=pi/4)
   rounded('diamond inset',.175,-.246,1.023,.041,.041,.008,.004,'f4d17c',curve=.001,angle=pi/4)
@@ -367,8 +437,11 @@ def body(p,theme,outfit=None):
   for side in [-1,1]:
    sweep('apron shoulder strap',[(side*.151,-.24,.989,.035,.02),(side*.16,-.196,1.086,.035,.021),(side*.155,-.10,1.179,.039,.020),(side*.18,.04,1.174,.035,.020),(side*.203,.128,1.058,.028,.02)],'a47747',n=22)
    ell('apron fastener',side*.156,-.279,.992,.032,.014,.031,'c59561',n=20)
-   rounded('apron tool pouch',side*.132,-.282,.613,.23,.235,.054,.043,'a77042',curve=.013)
+   rounded('apron tool pouch',side*.132,-.282,.613,.23,.235,.043,.043,'9a673e',curve=.013)
    for j in range(4):rounded('apron stitch',side*.132-.072+j*.047,-.347,.716,.024,.009,.007,.003,'d5aa70',curve=0)
+  for side in [-1,1]:
+   seam('apron bound side edge',[(side*.238,-.245,.97),(side*.26,-.25,.80),(side*.26,-.25,.63),(side*.23,-.253,.457)],.006,'bd8d56')
+   seam('apron pouch seam',[(side*.132-.093,-.318,.692),(side*.132-.10,-.322,.57),(side*.132-.065,-.33,.518),(side*.132+.065,-.33,.518),(side*.132+.10,-.322,.57),(side*.132+.093,-.318,.692)],.005,'c29762')
   for j in range(9):rounded('bottom running stitch',-.204+j*.051,-.274+.032*((-.204+j*.051)/.22)**2,.454,.025,.010,.007,.003,'d6a76b',curve=0)
   # Stylized tools seated inside pouches.
   sweep('spade shaft',[(-.146,-.31,.74,.017,.015),(-.15,-.316,.812,.018,.016),(-.16,-.321,.883,.018,.015)],'b0a48b',n=14)
@@ -377,13 +450,13 @@ def body(p,theme,outfit=None):
   sweep('leaf handle',[(.16,-.309,.725,.014,.011),(.175,-.314,.80,.014,.011),(.195,-.316,.865,.015,.013)],'baa174',n=14)
   sweep('leaf',[(.185,-.322,.825,.008,.006),(.22,-.335,.878,.036,.016),(.255,-.326,.93,.004,.006)],'769651',n=16)
  elif theme in ['fin','amber']:
-  coat('varsity jacket shaped shell',p,main,short=True)
-  face='e9d2ac' if theme=='fin' else main
+  coat('varsity jacket shaped shell',p,main,short=True,front_panel='e9d2ac' if theme=='fin' else None)
   for side in [-1,1]:
-   rounded('curved jacket facing',side*.181,-.221 if theme=='fin' else -.196,.835,.234,.45,.040,.048,face,curve=.025,angle=side*-.035)
-   rounded('jacket welt pocket',side*.206,-.236,.683,.119,.038,.018,.016,p['trim'],curve=.004,angle=side*-.58)
-   rounded('ribbed hem accent',side*.193,-.233,.576,.217,.035,.021,.015,p['trim'],curve=.014)
+   # Tapered and recessed pocket welt; trim follows the diagonal opening.
+   sweep('jacket angled welt pocket',[(side*.176,-.244,.725,.009,.010),(side*.211,-.235,.696,.017,.013),(side*.245,-.218,.662,.015,.010)],p['trim'],n=12,steps=4)
+   # Structured shaping at waistband and collar, no floating rectangular hem.
    sweep('varsity collar',[(side*.084,-.175,1.044,.016,.02),(side*.148,-.176,1.105,.048,.029),(side*.215,-.109,1.177,.065,.036),(side*.228,.035,1.185,.054,.031),(side*.15,.13,1.16,.023,.016)],'3c423e' if theme=='fin' else 'c2812e',n=22)
+  loft('knitted jacket hem',[(.545,.289,.228,.008,0),(.56,.344,.26,.01,0),(.585,.373,.281,.01,0),(.609,.376,.279,.01,0),(.626,.365,.27,.01,0)],main,n=34,steps=2,arc=(.38,2*pi-.38),bandcolors=[(.566,.585,trim)])
   for z in [.64,.79,.94]:ell('jacket snap',0,-.217,z,.020,.012,.020,trim,n=16)
   if theme=='fin':
    for side in [-1,1]:tube('sewn triangular logo',[(.17+side*.064,-.231,.862),(.17,-.24,.974)],.016,main,n=10)
@@ -393,7 +466,14 @@ def body(p,theme,outfit=None):
    for x,z in [(.161,.984),(.193,1.009),(.231,1.006),(.252,.974)]:ell('paw toe',x,-.232,z,.018,.010,.023,trim,n=16)
  elif theme=='rabbit':
   loft('hoodie ribbed waistband',[(.533,.282,.215,.006,0),(.555,.324,.239,.008,0),(.607,.325,.234,.010,0),(.626,.309,.226,.009,0)],trim,n=40)
-  rounded('kangaroo hoodie pocket',0,-.215,.716,.415,.202,.054,.054,'aa8abc',curve=.035)
+  # Soft kangaroo pocket: shaped hem and diagonal hand openings with piping.
+  grid=[]
+  for z,w,depth in [(.616,.20,.205),(.64,.225,.251),(.71,.20,.277),(.80,.125,.266),(.82,.107,.239)]:
+   grid.append([(w*(2*j/20-1),-depth+.035*(2*j/20-1)**2,z) for j in range(21)])
+  surface('kangaroo pocket fitted fabric',grid,'9d7cb0',close=False,cap=False)
+  for side in [-1,1]:
+   seam('hoodie pocket diagonal bound opening',[(side*.11,-.242,.817),(side*.151,-.256,.774),(side*.2,-.246,.709),(side*.224,-.216,.64)],.011,'b294c0')
+  seam('kangaroo pocket topstitch',[(-.204,-.233,.637),(-.12,-.257,.63),(0,-.264,.63),(.12,-.257,.63),(.204,-.233,.637)],.005,'76588d')
   for side in [-1,1]:
    tube('hoodie drawstring',[(side*.062,-.215,1.16),(side*.078,-.236,1.096),(side*.067,-.244,.986)],.019,trim,n=14)
    rounded('drawstring end',side*.068,-.249,.96,.042,.085,.024,.018,trim,curve=0)
@@ -427,13 +507,22 @@ def pose_hand(style):
 def new_collection(name):
  global COLL,OBJECTS
  COLL=bpy.data.collections.new(name);bpy.context.scene.collection.children.link(COLL);OBJECTS=[];return COLL
+def add_volume(objects):
+ # Independent front-to-back shaping, including the clothes and hats so that
+ # seams, eyes and hair stay attached. The existing height/width and poses
+ # are unchanged. This is applied to the editable sculpt before export.
+ for ob in objects:
+  for v in ob.data.vertices:
+   v.co.y*=1.16
+  ob.data.update()
 def build(theme,p=None,outfit=None,hat=None,only_hat=False):
  p=p or THEMES[theme]
- if only_hat:hats(p,theme,hat);return
+ if only_hat:hats(p,theme,hat);add_volume(OBJECTS);return
  body(p,theme,outfit);head(p,theme)
  if theme in ['forest','rabbit']:hood(p,theme=='rabbit')
  hair(p,theme)
  hats(p,theme,hat)
+ add_volume(OBJECTS)
 def plinth():
  loft('stone miniature pedestal',[(-.16,.62,.53,0,0),(-.13,.68,.58,0,0),(-.035,.68,.58,0,0),(0,.64,.55,0,0)],'9a8268',n=64)
 def evaluated_objects(objects):
@@ -527,10 +616,10 @@ def main():
  for theme in names:
   c=new_collection(theme);build(theme);objs=list(OBJECTS)
   # Blender source retains the sculpt meshes before LOD modifiers.
-  decimate(objs,.47);hi=save_pack(theme+' high',objs)
+  decimate(objs,.385);hi=save_pack(theme+' high',objs)
   for ob in objs:
    d=ob.modifiers.get('Game LOD decimation')
-   if d:d.ratio*=.26
+   if d:d.ratio*=.24
   lo=save_pack(theme+' mobile',objs)
   for ob in objs:
    d=ob.modifiers.get('Game LOD decimation')
@@ -539,10 +628,10 @@ def main():
  if mode=='all':
   for outfit in ['vest','coat','cape','explorer']:
    c=new_collection('standard '+outfit);build('basic',outfit=outfit,hat='none');objs=list(OBJECTS)
-   decimate(objs,.44);hi=save_pack('basic '+outfit+' high',objs)
+   decimate(objs,.41);hi=save_pack('basic '+outfit+' high',objs)
    for ob in objs:
     d=ob.modifiers.get('Game LOD decimation')
-    if d:d.ratio*=.30
+    if d:d.ratio*=.28
    lo=save_pack('basic '+outfit+' mobile',objs)
    for ob in objs:
     d=ob.modifiers.get('Game LOD decimation')
