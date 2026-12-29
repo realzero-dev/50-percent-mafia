@@ -457,18 +457,41 @@ syncSoundButtons();$('roleRibbon').onclick=()=>{showRoleInfo();if(!$('roleDialog
 const wardrobe=window.MafiaAppearance;
 let characterPreview=null,appearanceDraft=null,savedAppearance=null;
 try{const item=JSON.parse(localStorage.getItem('mafia-appearance'));if(wardrobe.valid(item))savedAppearance=wardrobe.normalize(item)}catch{}
+let unlockStorage=null;try{unlockStorage=localStorage}catch{}
+const wardrobeUnlock=wardrobe.createUnlock(unlockStorage);if(savedAppearance?.theme)wardrobeUnlock.unlock();
+let wardrobeTab='basic';
+function setWardrobeTab(tab){
+ wardrobeTab=tab==='pixely'&&wardrobeUnlock.unlocked?'pixely':'basic';
+ $('appearanceThemeTabs').hidden=!wardrobeUnlock.unlocked;
+ $('appearanceBasicPanel').hidden=wardrobeTab!=='basic';$('appearanceThemePanel').hidden=wardrobeTab!=='pixely';
+ $('appearanceBasicTab').setAttribute('aria-pressed',String(wardrobeTab==='basic'));
+ $('appearancePixelyTab').setAttribute('aria-pressed',String(wardrobeTab==='pixely'));
+ $('appearanceRandom').hidden=wardrobeTab==='pixely';
+}
+$('appearanceBasicTab').onclick=()=>setWardrobeTab('basic');
+$('appearancePixelyTab').onclick=()=>setWardrobeTab('pixely');
+$('entrySecretCoin').onclick=()=>{
+ if(!session&&wardrobeUnlock.tap()){
+  const coin=$('entrySecretCoin');coin.classList.add('tribute-unlocked');setTimeout(()=>coin.classList.remove('tribute-unlocked'),1400);
+  toast('숨겨진 커스터마이징 PIXELY 해금!');setWardrobeTab('pixely');
+ }
+};
 const wardrobeGroups={color:'appearanceColors',hat:'appearanceHats',outfit:'appearanceOutfits',skin:'appearanceSkins'};
 function refreshWardrobe(){
  for(const [kind,id] of Object.entries(wardrobeGroups)){
   for(const b of $(id).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.option===appearanceDraft[kind]));
  }
- $('appearanceSummary').textContent=[wardrobe.option('color',appearanceDraft.color).name,wardrobe.option('hat',appearanceDraft.hat).name,wardrobe.option('outfit',appearanceDraft.outfit).name].join(' · ');
+ const theme=wardrobe.themeFor(appearanceDraft.theme);
+ for(const b of $('appearanceThemes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.theme===appearanceDraft.theme));
+ $('appearanceSummary').textContent=theme?theme.name+' · 팬메이드 오마주':[wardrobe.option('color',appearanceDraft.color).name,wardrobe.option('hat',appearanceDraft.hat).name,wardrobe.option('outfit',appearanceDraft.outfit).name].join(' · ');
  characterPreview?.setAppearance(appearanceDraft);
 }
 function openWardrobe(){
  if(s&&s.phase!=='lobby')return;
  const d=$('appearanceDialog'),current=s?.players.find(p=>p.id===s.me.id)?.appearance;
  appearanceDraft=wardrobe.normalize(current||savedAppearance);
+ if(appearanceDraft.theme)wardrobeUnlock.unlock();
+ setWardrobeTab(appearanceDraft.theme?'pixely':wardrobeTab);
  if(!d.open)d.showModal();
  if(!characterPreview)try{characterPreview=window.MafiaScene.create($('characterPreview'),null,{avatarPreview:true})}catch{}
  refreshWardrobe();
@@ -478,9 +501,14 @@ for(const [kind,id] of Object.entries(wardrobeGroups)){
   const b=el('button',o.hex?'':o.name,'appearance-choice'+(o.hex?' appearance-swatch':''));
   b.type='button';b.dataset.option=o.id;b.setAttribute('aria-label',o.name);b.title=o.name;
   if(o.hex)b.dataset[kind]=o.id;
-  b.onclick=()=>{appearanceDraft={...appearanceDraft,[kind]:o.id};refreshWardrobe()};return b;
+  b.onclick=()=>{const {theme,...basic}=appearanceDraft;appearanceDraft={...basic,[kind]:o.id};refreshWardrobe()};return b;
  }));
 }
+$('appearanceThemes').replaceChildren(...wardrobe.themes.map(t=>{
+ const b=el('button',undefined,'appearance-theme-option');b.type='button';b.dataset.theme=t.id;b.style.setProperty('--theme-color',t.color);
+ b.append(el('span',undefined,'appearance-theme-mark'),el('strong',t.name));
+ b.onclick=()=>{if(!wardrobeUnlock.unlocked)return;appearanceDraft=wardrobe.preset(t.id);refreshWardrobe()};return b;
+}));
 $('customizeEntry').onclick=$('lobbyRibbon').onclick=openWardrobe;
 $('appearanceClose').onclick=()=>$('appearanceDialog').close();
 $('appearanceRandom').onclick=()=>{appearanceDraft=Object.fromEntries(Object.entries(wardrobe.catalog).map(([k,v])=>[k,v[Math.floor(Math.random()*v.length)].id]));refreshWardrobe()};

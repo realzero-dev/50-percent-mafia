@@ -33,3 +33,50 @@ test('API syncs public cosmetics across sessions and retains them through AI pra
   await post({action:'practiceRestart'},solo);assert.deepEqual((await state(solo)).players[0].appearance,look);
  }finally{rooms.clear();await new Promise(ok=>server.close(ok))}
 });
+
+test('all six tribute presets are complete and validation rejects forged mixed cosmetics',()=>{
+ assert.equal(appearance.themes.length,6);
+ const r=g.newRoom('FAN','host');for(let i=1;i<4;i++)g.join(r,'p'+i);const p=r.players[0];
+ for(const t of appearance.themes){
+  const look=appearance.preset(t.id);assert(appearance.valid(look));assert.deepEqual(appearance.normalize(look),look);
+  assert.deepEqual(g.validateAppearance(look),look);
+  for(const bad of [{...look,theme:'__proto__'},{...look,theme:'mafia'},{...look,role:'mafia'},{...look,skin:'deep'}])assert.throws(()=>g.validateAppearance(bad));
+  g.setAppearance(r,p,look);for(const q of r.players)assert.deepEqual(g.state(r,q).players[0].appearance,look);
+ }
+ g.start(r);assert.equal(p.appearance.theme,'amber');
+ for(const q of r.players){const v=g.state(r,q);assert.equal(v.players[0].appearance.theme,'amber');assert(!v.players.some(x=>Object.hasOwn(x,'role')))}
+ r.phase='ended';g.reset(r);assert.equal(p.appearance.theme,'amber');
+});
+test('secret unlock requires five taps within a short window, persists and tolerates unavailable storage',()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},u=appearance.createUnlock(storage);
+ for(const t of [0,900,1800,2700])assert.equal(u.tap(t),false);
+ assert.equal(u.tap(8000),false);assert.equal(u.unlocked,false);
+ for(const t of [8100,8200,8300])assert.equal(u.tap(t),false);
+ assert.equal(u.tap(8400),true);assert(u.unlocked);assert(!u.tap(8500));
+ assert(appearance.createUnlock(storage).unlocked);
+ const fallback=appearance.createUnlock({getItem(){throw Error()},setItem(){throw Error()}});
+ for(let i=0;i<4;i++)assert(!fallback.tap(i*100));assert(fallback.tap(400));assert(fallback.unlocked);
+});
+test('real wardrobe click handlers keep PIXELY hidden until five taps, preview and save a selected preset',async()=>{
+ const vm=require('node:vm'),fs=require('node:fs'),source=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
+ const section=source.slice(source.indexOf('// Free local wardrobe'),source.indexOf("$('entryForm').onsubmit"));
+ const nodes=new Map(),storage=new Map(),actions=[],previews=[],notices=[];
+ const node=()=>({hidden:false,children:[],dataset:{},style:{setProperty(){}},classList:{add(){},remove(){}},attrs:{},textContent:'',open:false,
+  append(...n){this.children.push(...n)},replaceChildren(...n){this.children=n},querySelectorAll(){return this.children},setAttribute(k,v){this.attrs[k]=v},
+  showModal(){this.open=true},close(){this.open=false}});
+ const $=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)};
+ $('appearanceThemeTabs').hidden=$('appearanceThemePanel').hidden=true;
+ const context={window:{MafiaAppearance:appearance,MafiaScene:{create(){return {setAppearance(v){previews.push(v)}}}}},$,el:(tag,txt,cls)=>Object.assign(node(),{textContent:txt,className:cls}),localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
+  toast:t=>notices.push(t),setTimeout:()=>0,session:null,s:null,action:async(...args)=>{actions.push(args);return true}};
+ vm.runInNewContext(section,context);
+ $('customizeEntry').onclick();assert($('appearanceThemeTabs').hidden);assert($('appearanceThemePanel').hidden);
+ $('appearanceClose').onclick();
+ for(let i=0;i<4;i++)$('entrySecretCoin').onclick();assert($('appearanceThemeTabs').hidden);
+ $('entrySecretCoin').onclick();assert(!$('appearanceThemeTabs').hidden);assert.match(notices.at(-1),/PIXELY/);
+ $('customizeEntry').onclick();assert(!$('appearanceThemePanel').hidden);assert.equal($('appearanceThemes').children.length,6);
+ $('appearanceThemes').children[4].onclick();assert.equal(previews.at(-1).theme,'rabbit');
+ await $('appearanceSave').onclick();assert.equal(JSON.parse(storage.get('mafia-appearance')).theme,'rabbit');assert(!$('appearanceDialog').open);
+ $('customizeEntry').onclick();assert.equal(previews.at(-1).theme,'rabbit');
+ $('appearanceBasicTab').onclick();$('appearanceColors').children[0].onclick();
+ assert(!Object.hasOwn(previews.at(-1),'theme'));
+});

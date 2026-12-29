@@ -1168,3 +1168,22 @@ dialog[open] .life-row-emblem{animation:sigil-in .65s ease-out both}
 .emote-targets .emote-target:hover,.emote-targets .emote-target:focus-visible{background:#3c5140;border-color:#e4c887}
 .emote-targets .emote-target[data-target=""]{border-style:dashed;color:#d5c6a8}
 @media(orientation:landscape) and (max-height:620px){.emote-targets{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.emote-targets .emote-target{font-size:11px;min-height:34px}.emote-target-heading{margin-bottom:5px}}
+
+
+/* Miniature wardrobe: the tribute tab is not visible until the local easter egg is found. */
+#entrySecretCoin{cursor:pointer;touch-action:manipulation;user-select:none;padding:0;line-height:1;z-index:2}
+#entrySecretCoin:focus-visible{outline:2px solid #fff0be}
+#entrySecretCoin.tribute-unlocked{animation:tribute-unlock 1.25s ease-out both}
+@keyframes tribute-unlock{0%{transform:scale(1)}24%{transform:scale(1.13) rotate(-10deg);box-shadow:0 0 30px #f7d77f}60%{transform:scale(1.08) rotate(8deg)}100%{transform:scale(1)}}
+.appearance-basic-panel{display:flex;flex-direction:column;gap:12px}
+.appearance-theme-tabs{display:flex;gap:6px}
+.appearance-theme-tabs button{flex:1;min-height:33px;padding:4px 10px;font-size:13px;background:#20372b;border-color:#6f8063}
+.appearance-theme-tabs button[aria-pressed=true]{color:#2b2718;background:#edce8c;border-color:#f8e0a4}
+.appearance-theme-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.appearance-theme-option{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;min-width:0;min-height:70px;padding:9px 4px;color:#f7edd9;background:#26392e;border:1px solid #64765d;border-radius:9px;font-size:13px}
+.appearance-theme-option[aria-pressed=true]{outline:2px solid #f3d390;outline-offset:1px;background:#4b5136}
+.appearance-theme-mark{width:22px;height:22px;border-radius:7px;background:var(--theme-color);border:1px solid #fff3d783;box-shadow:inset 0 1px 3px #fff5}
+.appearance-tribute{font-size:11px;color:#c6c4a8;margin:9px 0 0;text-align:center}
+#appearanceThemeTabs[hidden],#appearanceThemePanel[hidden],#appearanceBasicPanel[hidden],#appearanceRandom[hidden]{display:none!important}
+@media(orientation:landscape) and (max-height:620px){.appearance-basic-panel{gap:6px}.appearance-theme-option{min-height:47px;padding:5px 3px;gap:3px;font-size:11px}.appearance-theme-mark{width:16px;height:16px}.appearance-theme-tabs button{min-height:27px;font-size:11px}.appearance-tribute{margin:5px 0 0;font-size:10px}}
+@media(prefers-reduced-motion:reduce){#entrySecretCoin.tribute-unlocked{animation:none;outline:3px solid #ffe2a0}}

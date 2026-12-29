@@ -185,3 +185,23 @@ test('scene renders finite 3D geometry and anchors the night labels on houses th
  assert(shapes.size>5,'outfits and hats must actually change the mesh');
 
 });
+
+test('six full tribute avatars render distinct finite 3D meshes with bounded geometry and cached idle frame counts',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),appearance=require('../public/appearance'),crypto=require('node:crypto');let frame,last=null;
+ const gl={ARRAY_BUFFER:1,STATIC_DRAW:2,DYNAMIC_DRAW:3,TRIANGLES:4,FLOAT:5,VERTEX_SHADER:6,FRAGMENT_SHADER:7,COMPILE_STATUS:8,LINK_STATUS:9,DEPTH_TEST:10,COLOR_BUFFER_BIT:16,DEPTH_BUFFER_BIT:32,
+ createProgram:()=>({}),createShader:()=>({}),createBuffer:()=>({}),getShaderParameter:()=>true,getProgramParameter:()=>true,getAttribLocation:()=>1,getUniformLocation:()=>({}),
+ bufferData(target,data,usage){if(usage===3)last=data}};
+ for(const method of ['attachShader','linkProgram','useProgram','enable','bindBuffer','shaderSource','compileShader','enableVertexAttribArray','vertexAttribPointer','drawArrays','viewport','clearColor','clear','uniformMatrix4fv','uniform1f'])gl[method]=()=>{};
+ const canvas={clientWidth:320,clientHeight:240,width:0,height:0,dataset:{},getContext:()=>gl,addEventListener(){}};
+ const sandbox={window:{MafiaVillage:v,MafiaEffects:require('../public/effects'),MafiaAppearance:appearance,MafiaSocial:require('../public/social')},document:{hidden:false},Math,Float32Array,performance:{now:()=>0},matchMedia:()=>({matches:false}),devicePixelRatio:1,requestAnimationFrame:fn=>{frame=fn}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../public/scene.js'),'utf8'),sandbox);
+ const scene=sandbox.window.MafiaScene.create(canvas,null,{avatarPreview:true}),hashes=new Set();let t=1000;
+ for(const theme of appearance.themes){
+  scene.setAppearance(appearance.preset(theme.id));frame(t+=100);
+  assert(last.length>1000&&last.length<300000,'bounded dynamic vertex count');
+  assert(last.every(Number.isFinite));assert(last.length%30===0);
+  hashes.add(crypto.createHash('sha256').update(Buffer.from(last.buffer)).digest('hex'));
+  const length=last.length;frame(t+=100);assert.equal(last.length,length);
+ }
+ assert.equal(hashes.size,6);
+});
