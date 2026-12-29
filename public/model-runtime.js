@@ -9,6 +9,7 @@
  const names=new Set(['sky','star','forest','fin','rabbit','amber','basic_vest','basic_coat','basic_cape','basic_explorer','hat_cap','hat_brim','hat_point','hat_top','pose_open','pose_middle']);
  const palette={sky:'#f4c59b',star:'#f4c69f',forest:'#f3c397',fin:'#f5c39b',rabbit:'#f3c49d',amber:'#f2c29b'};
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),rgb=h=>{const v=parseInt(h.replace('#',''),16);return [(v>>16&255)/255,(v>>8&255)/255,(v&255)/255]};
+ const lum=c=>.2126*c[0]+.7152*c[1]+.0722*c[2],dyeBase=lum(rgb('#b95848'));
  const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,q)=>a.map(v=>v*q),mix=(a,b,w)=>a.map((v,i)=>v+(b[i]-v)*w),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
  const decode64=s=>{const raw=typeof atob==='function'?atob(s):Buffer.from(s,'base64').toString('binary');return Uint8Array.from(raw,c=>c.charCodeAt(0))};
  function decodeModel(name,lod){
@@ -38,7 +39,7 @@
   return Promise.all(parts(look).map(name=>{
    if(!names.has(name)||high[name])return null;
    if(pending.has(name))return pending.get(name);
-   const task=root.fetch('/models/'+name+'.json?v=0.5.44',{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Model unavailable');return r.json()}).then(data=>installHigh(name,data)).catch(()=>{}).finally(()=>pending.delete(name));
+   const task=root.fetch('/models/'+name+'.json?v=0.5.45',{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Model unavailable');return r.json()}).then(data=>installHigh(name,data)).catch(()=>{}).finally(()=>pending.delete(name));
    pending.set(name,task);return task;
   }));
  }
@@ -74,7 +75,9 @@
    for(let i=0,j=0;i<v.length;i+=11,j+=10){
     const rest=[v[i],v[i+1],v[i+2]],p=transform.point(rest),n=transform.normal([v[i+3],v[i+4],v[i+5]],rest);
     const colorTag=v[i+9],ao=.16+.84*v[i+10];
-    let color=forceSkin?skinCol:!look.theme&&colorTag===1?col:!look.theme&&colorTag===2?skinCol:[v[i+6],v[i+7],v[i+8]];
+    // Primary-dyed seams and fabric retain relative shade across every selectable colour.
+    const source=[v[i+6],v[i+7],v[i+8]],dye=clamp(lum(source)/dyeBase,.62,1.38);
+    let color=forceSkin?skinCol:!look.theme&&colorTag===1?col.map(c=>dye<1?c*dye:c+(1-c)*(dye-1)*.75):!look.theme&&colorTag===2?skinCol:source;
     packed[j]=x+p[0]*c+p[2]*s;packed[j+1]=y+p[1];packed[j+2]=z-p[0]*s+p[2]*c;
     packed[j+3]=n[0]*c+n[2]*s;packed[j+4]=n[1];packed[j+5]=-n[0]*s+n[2]*c;
     packed[j+6]=color[0]*ao;packed[j+7]=color[1]*ao;packed[j+8]=color[2]*ao;packed[j+9]=0;
