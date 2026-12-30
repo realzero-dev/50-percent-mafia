@@ -39,7 +39,7 @@
   return Promise.all(parts(look).map(name=>{
    if(!names.has(name)||high[name])return null;
    if(pending.has(name))return pending.get(name);
-   const task=root.fetch('/models/'+name+'.json?v=0.5.45',{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Model unavailable');return r.json()}).then(data=>installHigh(name,data)).catch(()=>{}).finally(()=>pending.delete(name));
+   const task=root.fetch('/models/'+name+'.json?v=0.5.46',{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Model unavailable');return r.json()}).then(data=>installHigh(name,data)).catch(()=>{}).finally(()=>pending.delete(name));
    pending.set(name,task);return task;
   }));
  }

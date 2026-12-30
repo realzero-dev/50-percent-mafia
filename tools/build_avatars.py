@@ -219,24 +219,23 @@ def hair(p,theme):
  # Add overlapping tapered locks flowing toward the nape. Their roots are
  # buried in the continuous shell; visible tips produce a natural silhouette.
  if theme=='sky':
-  # A single draped back curtain connects naturally to the two long side
-  # locks. Broad irregular curves replace the previous equal pointed strips.
-  sec=[(.55,.16,.055,.24,.025),(.69,.31,.10,.274,.015),(.87,.37,.135,.302,-.005),(1.12,.365,.151,.326,-.025),(1.36,.35,.155,.316,.012),(1.59,.335,.151,.284,.020),(1.78,.285,.128,.236,-.01),(1.93,.103,.075,.19,-.015)]
+  # One closed sculpt, from the crown to the softly rounded lower hem.
+  # The rear silhouette is deliberately restrained: smooth long hair, with
+  # three broad, shallow waves cut into the SAME volume, not loose pieces.
+  sec=[(.49,.035,.018,.236,-.005),(.515,.18,.076,.241,-.005),(.57,.345,.131,.247,-.003),(.68,.449,.174,.248,.002),(.84,.521,.195,.25,.008),(1.04,.536,.205,.25,.012),(1.25,.510,.21,.247,.006),(1.47,.461,.199,.238,-.008),(1.67,.414,.18,.214,-.011),(1.84,.32,.144,.17,-.008),(1.96,.14,.07,.11,0),(2.00,.02,.012,.092,0)]
   grid=[]
-  for j,(z,rx,ry,cy,cx) in enumerate(catmull(sec,5)):
-   t=(z-.55)/1.38;row=[]
-   for k in range(52):
-    a=2*pi*k/52;rear=max(0,-cos(a));wave=.018*sin(5*a+t*5.2)+.010*sin(9*a-t*3.5)
-    xx=cx+(rx+.01*sin(t*7+a*2))*sin(a)
-    yy=cy-(ry+wave*rear*sin(pi*t)**.6)*cos(a)
-    zz=z+.043*(sin(3*a+.5)+.5*sin(5*a-1.2))*max(0,1-t)**3
+  for z,rx,ry,cy,cx in catmull(sec,6):
+   t=max(0,min(1,(z-.49)/1.51));row=[]
+   for k in range(80):
+    a=2*pi*k/80;rear=max(0,-cos(a))
+    # Subtle broad, flowing ridges; the contour and hem remain continuous.
+    relief=(.050*cos(7*(a-pi)+.82*sin(t*3.4))+.009*cos(3*(a-pi)-t*.8))*rear**1.3*sin(pi*t)**.76
+    xx=cx+max(.001,rx)*sin(a)
+    yy=cy-(max(.001,ry)+relief)*cos(a)
+    zz=z+.018*sin(a+.5)*max(0,1-t)**3+.041*(.5-.5*cos(6*(a-pi)+.15))*math.exp(-((t-.079)/.13)**2)*rear
     row.append((xx,yy,zz))
    grid.append(row)
-  surface('continuous long hair back curtain',grid,dark)
-  # Two shallow asymmetric flowing lobes follow and overlap the curtain,
-  # with their roots and lower ends embedded rather than finger-like tips.
-  sweep('left broad flowing rear layer',[(-.09,.32,1.82,.07,.044),(-.19,.397,1.58,.115,.055),(-.145,.452,1.33,.127,.051),(-.208,.453,1.09,.129,.048),(-.24,.405,.89,.083,.044),(-.16,.34,.69,.009,.009)],hi,n=22,steps=6)
-  sweep('right broad flowing rear layer',[(.085,.31,1.85,.067,.043),(.176,.396,1.63,.103,.052),(.205,.44,1.40,.115,.050),(.143,.46,1.19,.12,.052),(.21,.435,1.01,.109,.046),(.187,.36,.77,.014,.012)],dark,n=22,steps=6)
+  surface('single smooth long-hair sculpt',grid,dark)
  elif not is_hood:
   for i in range(5):
    x=(i-2)*.118;off=abs(i-2)*.015
@@ -245,7 +244,7 @@ def hair(p,theme):
  if not is_hood:
   for side in [-1,1]:
    sweep('temple lock',[(side*.235,.09,1.85 if theme=='sky' else 1.99,.10 if theme=='sky' else .13,.09 if theme=='sky' else .103),(side*.359,.04,1.84,.147,.133),(side*.413,-.005,1.66,.10,.10),(side*.394,-.015,1.52,.065,.064),(side*.348,-.035,1.435,.003,.004)],dark,n=24)
-   sweep('nape lock',[(side*.19,.195,1.77 if theme=='sky' else 1.9,.11,.10),(side*.36,.21,1.70,.15,.12),(side*.35,.13,1.51,.11,.10),(side*.29,.09,1.40,.005,.006)],hi,n=24)
+   if theme!='sky':sweep('nape lock',[(side*.19,.195,1.77 if theme=='sky' else 1.9,.11,.10),(side*.36,.21,1.70,.15,.12),(side*.35,.13,1.51,.11,.10),(side*.29,.09,1.40,.005,.006)],hi,n=24)
  # Front hair is layered leaf-shaped sculpture: no row of identical beads.
  fore=[
   [(-.055,-.025,2.014,.104,.09),(-.18,-.195,1.96,.173,.116),(-.29,-.285,1.80,.163,.092),(-.385,-.285,1.669,.093,.057),(-.467,-.238,1.70,.005,.006)],
@@ -269,11 +268,10 @@ def hair(p,theme):
   sweep('crown swoop',[(-.025,.06,1.933,.012,.012),(-.055,.035,2.032,.12,.075),(-.146,.042,2.117,.115,.07),(-.263,.068,2.142,.085,.054),(-.33,.12,2.19,.005,.007)],hi,n=26)
   sweep('small cowlick',[(.018,.095,1.95,.008,.009),(.032,.08,2.046,.08,.07),(.026,.10,2.16,.069,.065),(-.048,.14,2.205,.005,.007)],dark,n=22)
  if theme=='sky':
-  # Separate cascading, curved locks form a thick, asymmetrical silhouette.
+  # Keep the approved face-framing strands. The rear and lower side volume
+  # are now provided by the unified sculpt above; no extra trailing locks.
   for side in [-1,1]:
-   sweep('long cascading back',[(side*.15,.19,1.868,.15,.14),(side*.29,.222,1.70,.173,.176),(side*.37,.233,1.49,.160,.163),(side*.44,.248,1.24,.156,.162),(side*.43,.238,1.00,.16,.153),(side*.46,.215,.76,.133,.13),(side*.36,.20,.55,.09,.086),(side*.25,.17,.47,.004,.004)],dark,n=28,steps=5)
    sweep('long flowing front',[(side*.265,.027,1.80,.10,.095),(side*.352,.039,1.60,.116,.111),(side*.425,.074,1.395,.109,.107),(side*.395,.09,1.19,.105,.105),(side*.489,.083,1.04,.117,.108),(side*.516,.09,.87,.088,.079),(side*.452,.10,.72,.006,.007)],hi,n=28,steps=6)
-   sweep('fine trailing lock',[(side*.365,.16,1.47,.09,.08),(side*.446,.18,1.21,.085,.09),(side*.492,.17,.96,.104,.093),(side*.452,.16,.71,.085,.07),(side*.35,.15,.55,.003,.004)],dark,n=24)
  if theme=='star':
   sweep('pony tail large',[(.27,.23,1.77,.12,.13),(.42,.29,1.61,.198,.158),(.56,.28,1.36,.185,.167),(.60,.24,1.12,.129,.116),(.53,.20,.96,.075,.071),(.474,.15,.92,.003,.004)],dark,n=28,steps=6)
   sweep('pony tail curl',[(.348,.19,1.66,.10,.08),(.49,.18,1.45,.11,.10),(.52,.15,1.24,.09,.09),(.48,.14,1.06,.003,.004)],hi,n=24)
@@ -664,7 +662,7 @@ def main():
    for ob in list(c.objects):bpy.data.objects.remove(ob,do_unlink=True)
    bpy.data.collections.remove(c)
   return
- names=list(THEMES.keys())[:-1] if mode=='all' else ['sky'] if mode=='refresh' else [mode];pack={}
+ names=list(THEMES.keys())[:-1] if mode=='all' else ['sky'] if mode in ('refresh','refresh-sky') else [mode];pack={}
  for theme in names:
   c=new_collection(theme);build(theme);objs=list(OBJECTS)
   # Blender source retains the sculpt meshes before LOD modifiers.
@@ -707,7 +705,7 @@ def main():
  # First-load bundle is exclusively low LOD. High-detail wardrobe assets are
  # fetched on demand as compressed JSON (served by our existing Node server).
  low={}
- if mode=='refresh':
+ if mode in ('refresh','refresh-sky'):
   prior=gzip.decompress(open(os.path.join(OUT,'low.js.gz'),'rb').read()).decode().strip()
   low=json.loads(prior[len('window.MafiaModelData='):-1])
  low.update({name:value['lo'] for name,value in pack.items()})
