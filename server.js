@@ -1,7 +1,18 @@
 'use strict';
-const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib');
 const g=require('./game'),practice=require('./practice');const rooms=new Map();const publicDir=path.join(__dirname,'public');
-const assets={'/social.js':['social.js','text/javascript; charset=utf-8'],'/tutorial-poster.webp':['tutorial-poster.webp','image/webp'],'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/role-icons.webp':['role-icons.webp','image/webp'],'/role-icons-refined.webp':['role-icons-refined.webp','image/webp'],'/role-icon-mayor.webp':['role-icon-mayor.webp','image/webp'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/appearance.js':['appearance.js','text/javascript; charset=utf-8'],'/scene.js':['scene.js','text/javascript; charset=utf-8'],'/effects.js':['effects.js','text/javascript; charset=utf-8'],'/sound.js':['sound.js','text/javascript; charset=utf-8'],'/music.js':['music.js','text/javascript; charset=utf-8'],'/music/day.mp3':['music/day.mp3','audio/mpeg'],'/music/night.mp3':['music/night.mp3','audio/mpeg'],'/music/vote.mp3':['music/vote.mp3','audio/mpeg'],'/music/judgment.mp3':['music/judgment.mp3','audio/mpeg'],'/chat.js':['chat.js','text/javascript; charset=utf-8'],'/presentation.js':['presentation.js','text/javascript; charset=utf-8'],'/village-layout.js':['village-layout.js','text/javascript; charset=utf-8']};
+const assets={'/model-runtime.js':['model-runtime.js','text/javascript; charset=utf-8'],'/social.js':['social.js','text/javascript; charset=utf-8'],'/tutorial-poster.webp':['tutorial-poster.webp','image/webp'],'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/role-icons.webp':['role-icons.webp','image/webp'],'/role-icons-refined.webp':['role-icons-refined.webp','image/webp'],'/role-icon-mayor.webp':['role-icon-mayor.webp','image/webp'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/appearance.js':['appearance.js','text/javascript; charset=utf-8'],'/scene.js':['scene.js','text/javascript; charset=utf-8'],'/effects.js':['effects.js','text/javascript; charset=utf-8'],'/sound.js':['sound.js','text/javascript; charset=utf-8'],'/music.js':['music.js','text/javascript; charset=utf-8'],'/music/day.mp3':['music/day.mp3','audio/mpeg'],'/music/night.mp3':['music/night.mp3','audio/mpeg'],'/music/vote.mp3':['music/vote.mp3','audio/mpeg'],'/music/judgment.mp3':['music/judgment.mp3','audio/mpeg'],'/chat.js':['chat.js','text/javascript; charset=utf-8'],'/presentation.js':['presentation.js','text/javascript; charset=utf-8'],'/village-layout.js':['village-layout.js','text/javascript; charset=utf-8']};
+const modelNames=new Set(['sky','star','forest','fin','rabbit','amber','basic_vest','basic_coat','basic_cape','basic_explorer','hat_cap','hat_brim','hat_point','hat_top']);
+function modelAsset(req,res,pathname){
+ const name=pathname==='/models/low.js'?'low.js':/^\/models\/([a-z_]+)\.json$/.exec(pathname)?.[1];
+ if(name!=='low.js'&&!modelNames.has(name))return false;
+ const file=name==='low.js'?'low.js.gz':name+'.json.gz',mime=name==='low.js'?'text/javascript; charset=utf-8':'application/json; charset=utf-8';
+ const compressed=fs.readFileSync(path.join(publicDir,'models',file));
+ const gzip=(req.headers['accept-encoding']||'').split(',').some(s=>/^\s*gzip(?:\s*;\s*q=(?!0(?:\.0*)?\s*$)[0-9.]+)?\s*$/i.test(s));
+ const data=gzip?compressed:zlib.gunzipSync(compressed);
+ res.writeHead(200,{'Content-Type':mime,'Content-Length':data.length,...(gzip?{'Content-Encoding':'gzip'}:{}),'Vary':'Accept-Encoding','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'});
+ res.end(req.method==='HEAD'?undefined:data);return true;
+}
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))}
 async function body(req){let chunks=[],size=0;for await(const c of req){size+=c.length;if(size>16384)throw Error('요청이 너무 큽니다.');chunks.push(c)}return JSON.parse(Buffer.concat(chunks).toString()||'{}')}
 function cleanName(v){let n=String(v||'').trim();g.requireThat(n.length>=1&&n.length<=16&&!/[\x00-\x1f\x7f]/.test(n),'닉네임은 1~16자로 입력하세요.');return n}
@@ -29,6 +40,7 @@ function tutorialVideo(req,res){
  const stream=fs.createReadStream(file,{start,end});stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());stream.pipe(res);
 }
 const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost');const pathname=url.pathname;
+ if(pathname.startsWith('/models/')&&['GET','HEAD'].includes(req.method)&&modelAsset(req,res,pathname))return;
  if(pathname==='/tutorial.mp4'&&['GET','HEAD'].includes(req.method))return tutorialVideo(req,res);
  if(req.method==='GET'&&assets[pathname]){const [f,mime]=assets[pathname];res.writeHead(200,{'Content-Type':mime,'X-Content-Type-Options':'nosniff','Cache-Control':/^(?:text\/html|text\/css|text\/javascript)/.test(mime)?'no-store, max-age=0, must-revalidate':'no-cache','Content-Security-Policy':"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});return res.end(fs.readFileSync(path.join(publicDir,f)))}
  if(req.method==='GET'&&pathname==='/health')return json(res,200,{ok:true});
